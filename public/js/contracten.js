@@ -521,17 +521,11 @@ export function genereerContractHTML(lesgever, kamp, opties = {}) {
     .toFixed(2);
   const eindtotaal = +(vergoedingTotaal + extraTotaal + kmTotaal).toFixed(2);
 
-  // opties.verbergBedragen — de versie die de lesgever zelf te zien krijgt.
-  //
-  // Er blijft één overeenkomst in de database staan en de handtekening hangt
-  // daaraan vast; enkel de weergave verschilt. De lesgever ziet dus geen
-  // bedragen, dagaantallen of tarieven, de beheerder wel. Zet deze optie
-  // daarom NOOIT op basis van iets uit de pagina zelf, maar enkel op de
-  // plaatsen die per definitie lesgeverskant zijn (profiel.html en de
-  // contractmodal), anders lekt het onderscheid weg.
-  const verbergBedragen = opties.verbergBedragen === true;
-  const heeftFinancieelData =
-    !verbergBedragen && (dagen > 0 || km > 0 || extraTotaal > 0);
+  // Lesgever en beheerder zien exact hetzelfde contract, inclusief het
+  // financieel overzicht en de gewerkte dagen. Er is bewust géén
+  // beknopte lesgeversversie: de vrijwilliger hoort te kunnen lezen
+  // waarvoor hij tekent.
+  const heeftFinancieelData = dagen > 0 || km > 0 || extraTotaal > 0;
 
   // ── Escaped database-waarden voor veilige HTML-injectie ───────────────────
   const eLgVoornaam      = ontsnap(lesgever.voornaam ?? '');
@@ -647,7 +641,10 @@ export function genereerContractHTML(lesgever, kamp, opties = {}) {
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
-<title>Vrijwilligersovereenkomst — ${eKampNaam}</title>
+<!-- De titel wordt door de browser als bestandsnaam voorgesteld bij
+     "Opslaan als PDF". Kampnaam én lesgever erin, want anders krijg je
+     bij het bewaren van meerdere contracten allemaal dezelfde naam. -->
+<title>Vrijwilligersovereenkomst — ${eKampNaam} — ${eLgVoornaam} ${eLgAchternaam}</title>
 <style>
   @page { margin: 18mm 16mm 22mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -992,20 +989,15 @@ export function genereerContractHTML(lesgever, kamp, opties = {}) {
     <div class="artikel-titel">Vergoeding</div>
     <p class="artikel-inhoud">
       De sportclub betaalt een forfaitaire onkostenvergoeding voor het verrichten van de taken
-      opgesomd in artikel 1. ${verbergBedragen
-        ? 'Het precieze bedrag wordt afzonderlijk meegedeeld door de sportclub.'
-        : 'Het precieze bedrag is opgenomen in het financieel overzicht onderaan dit contract.'}
-      De vrijwilliger verklaart hierbij op eer dat hij/zij in de loop van
+      opgesomd in artikel 1. Het precieze bedrag is opgenomen in het financieel overzicht
+      onderaan dit contract. De vrijwilliger verklaart hierbij op eer dat hij/zij in de loop van
       het kalenderjaar nooit een forfaitaire onkostenvergoeding zal ontvangen voor vrijwilligerswerk
       die in totaal hoger is dan de wettelijk toegestane maxima (Wet van 3 juli 2005
       betreffende de rechten van vrijwilligers).
-      ${km > 0 && !verbergBedragen ? `Daarnaast wordt een verplaatsingsonkostenvergoeding
+      ${km > 0 ? `Daarnaast wordt een verplaatsingsonkostenvergoeding
       ${Math.abs(tarief - FIETS_KM_TARIEF) < 0.005 ? 'met de fiets' : 'met de auto'} van
       <strong>${eurKm(tarief)}/km</strong> uitbetaald, met een maximum van 2.000 km per jaar.
       Toegepaste tarieven: auto ${eurKm(AUTO_KM_TARIEF)}/km · fiets ${eurKm(FIETS_KM_TARIEF)}/km.` : ''}
-      ${km > 0 && verbergBedragen ? `Daarnaast wordt een verplaatsingsonkostenvergoeding
-      ${Math.abs(tarief - FIETS_KM_TARIEF) < 0.005 ? 'met de fiets' : 'met de auto'} uitbetaald,
-      met een maximum van 2.000 km per jaar.` : ''}
     </p>
   </div>
 </div>
@@ -1501,10 +1493,7 @@ export function renderContractModal(contract, lesgever = null) {
   // de profielpagina niet.
   let weergave;
   if (lesgever && contract.kampen) {
-    // Deze modal is per definitie lesgeverskant: hier bekijkt en ondertekent
-    // de lesgever zijn eigen contract. Vandaar verbergBedragen.
-    //
-    // Het contract wordt nu ook expliciet als opties.contract meegegeven.
+    // Het contract wordt expliciet als opties.contract meegegeven.
     // Voorheen ging het volledige contract-object als opties mee, waardoor
     // opties.contract undefined was en het financieel blok toevallig al
     // wegviel -- met als neveneffect dat ook de opsteldatum en de
@@ -1513,7 +1502,6 @@ export function renderContractModal(contract, lesgever = null) {
     const doc = genereerContractHTML(lesgever, contract.kampen, {
       contract,
       ondertekendOp: contract.ondertekend_op,
-      verbergBedragen: true,
     }).replace('window.print()', '/* niet automatisch afdrukken in het venster */');
     weergave = `
       <iframe title="Vrijwilligersovereenkomst"

@@ -1110,14 +1110,10 @@
         } catch { /* niet kritiek */ }
       }
 
-      // Lesgeverskant: geen bedragen en geen dagaantallen op de afdruk.
-      // De beheerder drukt vanuit admin.html dezelfde overeenkomst af,
-      // daar wél mét financieel overzicht.
       openContractAfdrukken(huidigProfiel, contract.kampen, {
         contract,
         handtekeningURL,
         ondertekendOp: contract.ondertekend_op,
-        verbergBedragen: true,
       });
     };
   }
