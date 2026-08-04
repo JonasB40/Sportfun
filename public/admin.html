@@ -468,6 +468,17 @@
 
       <!-- Tab 2: Lesgevers (fiches-raster) -->
       <div class="tab-inhoud" id="tab-lesgevers">
+
+        <!-- Openstaande registratieaanvragen. Blijft verborgen zolang er
+             niets te beoordelen valt, zodat het scherm niet volloopt. -->
+        <div id="aanvragen-blok" class="verborgen" style="margin-bottom:22px">
+          <h2 class="sectie-titel" style="margin:0 0 10px">
+            Nieuwe aanvragen
+            <span class="badge badge-oranje" id="aanvragen-teller" style="margin-left:6px">0</span>
+          </h2>
+          <div id="aanvragen-lijst"></div>
+        </div>
+
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px">
           <h2 class="sectie-titel" style="margin:0">Teamleden</h2>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
@@ -1096,8 +1107,8 @@
 <div id="toast-container"></div>
 
 <script type="module">
-  import { supabase } from './js/supabase.js?v=1785844234240';
-  import { checkSessie, haalProfielOp, vulNavigatieIn, controleerToegang, initialiseerNotificatieBel, maakNotificatie } from './js/auth.js?v=1785844234240';
+  import { supabase } from './js/supabase.js?v=1785845328909';
+  import { checkSessie, haalProfielOp, vulNavigatieIn, controleerToegang, initialiseerNotificatieBel, maakNotificatie } from './js/auth.js?v=1785845328909';
   import {
     haalAlleKampenOp, slaKampOp, haalKampLesgeversOp,
     koppelLesgever, ontkoppelLesgever,
@@ -1107,20 +1118,20 @@
     genereerContractVoorLesgever, archiveerVerloopenKampen,
     haalBeschikbaarhedenMatrixOp,
     renderGebruikerRij, renderKampRij, kopieerKamp
-  } from './js/admin.js?v=1785844234240';
-  import { genereerKampDagen } from './js/planner.js?v=1785844234240';
+  } from './js/admin.js?v=1785845328909';
+  import { genereerKampDagen } from './js/planner.js?v=1785845328909';
   import {
     nieuweFilterState, filterKampen, splitsArchief, renderFilterBalk, haalKoppelingsMapOp
-  } from './js/kampfilter.js?v=1785844234240';
-  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, datumNaarNL, bevestig, kopieerNaarKlembord, lokaleISO, ontsnap, formateerIBAN, drukHTML, downloadBestand, isAfgelopenKamp } from './js/utils.js?v=1785844234240';
+  } from './js/kampfilter.js?v=1785845328909';
+  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, datumNaarNL, bevestig, kopieerNaarKlembord, lokaleISO, ontsnap, formateerIBAN, drukHTML, downloadBestand, isAfgelopenKamp } from './js/utils.js?v=1785845328909';
   import {
     haalOverzichtPerLesgeverOp, haalAlleContractenFinancieelOp,
     haalLimietenOp, valideerContract, berekenContractTotaal,
     haalJaarTotaalLesgeverOp, markeerBetaaldStatus,
     formaatBedrag, contractStatusPil, slaContractBijwerkenOp, logContractActie,
     berekenGewerkteDagen, HUIDIG_JAAR, MAX_PER_JAAR_2026
-  } from './js/financieel.js?v=1785844234240';
-  import { openContractAfdrukken, genereerContractTekst, genereerContractHTML } from './js/contracten.js?v=1785844234240';
+  } from './js/financieel.js?v=1785845328909';
+  import { openContractAfdrukken, genereerContractTekst, genereerContractHTML } from './js/contracten.js?v=1785845328909';
 
   let huidigProfiel      = null;
   let alleKampen         = [];
@@ -3126,7 +3137,130 @@
     alleGebruikers = await haalAlleGebruikersOp(true);
     if (!lgFinDataCache) await herlaadFinCache();
     renderLesgeverFiches();
+    await laadAanvragen();
   }
+
+  // ── Registratieaanvragen beoordelen ──────────────────────────────
+  //
+  // Iemand die zich via het inlogscherm aanmeldt, krijgt van de database
+  // status 'wacht' en rol 'lesgever'. Pas na goedkeuring hier kan die
+  // persoon inloggen. De rol kiest de beheerder bij het goedkeuren --
+  // de aanvrager kan die niet zelf bepalen.
+
+  async function laadAanvragen() {
+    const blok = document.getElementById('aanvragen-blok');
+    if (!blok) return;
+    try {
+      const { data, error } = await supabase
+        .from('profielen')
+        .select('id, voornaam, achternaam, email, telefoon, adres, geboortedatum, hobby_sporten, motivatie, aangevraagd_op')
+        .eq('goedkeuring', 'wacht')
+        .order('aangevraagd_op', { ascending: true });
+      if (error) throw error;
+      renderAanvragen(data ?? []);
+    } catch (fout) {
+      // Ontbreekt de kolom nog, dan is de migratie niet uitgevoerd. Geen
+      // reden om het beheerscherm te laten struikelen.
+      console.warn('[admin] Aanvragen laden overgeslagen:', fout?.message);
+      blok.classList.add('verborgen');
+    }
+  }
+
+  function renderAanvragen(aanvragen) {
+    const blok = document.getElementById('aanvragen-blok');
+    if (aanvragen.length === 0) { blok.classList.add('verborgen'); return; }
+    blok.classList.remove('verborgen');
+    document.getElementById('aanvragen-teller').textContent = aanvragen.length;
+
+    const veld = (label, waarde) => waarde
+      ? `<div class="lg-veld"><span class="lg-veld-label">${label}</span><span class="lg-veld-waarde">${ontsnap(String(waarde))}</span></div>`
+      : '';
+
+    document.getElementById('aanvragen-lijst').innerHTML = aanvragen.map(a => `
+      <div class="kaart" style="margin-bottom:12px;border-left:4px solid var(--kleur-oranje,#F59E0B)">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+          <div style="min-width:220px;flex:1">
+            <div class="vet" style="font-size:1rem">${ontsnap(a.voornaam)} ${ontsnap(a.achternaam)}</div>
+            <div class="font-klein kleur-grijs">${ontsnap(a.email ?? '')}</div>
+            ${veld('Telefoon',      a.telefoon)}
+            ${veld('Adres',         a.adres)}
+            ${veld('Geboortedatum', a.geboortedatum ? datumNaarNL(a.geboortedatum) : '')}
+            ${veld('Hobby/sporten', a.hobby_sporten)}
+            ${a.motivatie ? `<div style="margin-top:8px;padding:8px 12px;background:var(--kleur-zand);border-radius:6px;font-size:0.85rem">
+              ${ontsnap(a.motivatie)}</div>` : ''}
+            <div class="font-klein kleur-grijs" style="margin-top:6px">
+              Aangevraagd op ${a.aangevraagd_op ? datumNaarNL(a.aangevraagd_op.split('T')[0]) : '—'}
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;min-width:190px">
+            <label class="font-klein kleur-grijs">Rol bij goedkeuren
+              <select id="aanvraag-rol-${a.id}" class="filter-select" style="width:100%;margin-top:4px">
+                <option value="lesgever">Lesgever</option>
+                <option value="extra_hulp">Extra hulp</option>
+                <option value="coordinator">Coördinator</option>
+                <option value="admin">Beheerder</option>
+              </select>
+            </label>
+            <button class="knop knop-middengroen knop-klein"
+                    onclick="window._keurAanvraagGoed('${a.id}','${ontsnap(a.voornaam)} ${ontsnap(a.achternaam)}')">
+              ✓ Goedkeuren
+            </button>
+            <input type="text" id="aanvraag-reden-${a.id}" class="filter-select"
+                   style="width:100%" maxlength="200"
+                   placeholder="Reden bij weigeren (optioneel)">
+            <button class="knop knop-gevaar knop-klein"
+                    onclick="window._weigerAanvraag('${a.id}','${ontsnap(a.voornaam)} ${ontsnap(a.achternaam)}')">
+              ✕ Weigeren
+            </button>
+          </div>
+        </div>
+      </div>`).join('');
+  }
+
+  window._keurAanvraagGoed = async (id, naam) => {
+    const rol = document.getElementById('aanvraag-rol-' + id)?.value ?? 'lesgever';
+    if (!await bevestig(`${naam} goedkeuren als ${rol}?\n\nDeze persoon kan daarna inloggen.`)) return;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error } = await supabase.from('profielen').update({
+        goedkeuring:     'goedgekeurd',
+        rol,
+        actief:          true,
+        beoordeeld_op:   new Date().toISOString(),
+        beoordeeld_door: user?.id ?? null,
+      }).eq('id', id);
+      if (error) throw error;
+
+      await maakNotificatie(id, 'Je account is goedgekeurd',
+        'Welkom bij SportFun! Je kunt nu inloggen op het lesgeversportaal.');
+      toonToast(`${naam} goedgekeurd.`, 'succes');
+      await laadGebruikers();
+    } catch (fout) {
+      toonToast('Kon aanvraag niet goedkeuren: ' + (fout?.message ?? ''), 'fout');
+    }
+  };
+
+  window._weigerAanvraag = async (id, naam) => {
+    const reden = (document.getElementById('aanvraag-reden-' + id)?.value ?? '').trim();
+    const extra = reden
+      ? `\n\nDeze reden krijgt ${naam} te zien bij een inlogpoging:\n"${reden}"`
+      : '\n\nEr is geen reden ingevuld.';
+    if (!await bevestig(`Aanvraag van ${naam} weigeren?${extra}`)) return;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error } = await supabase.from('profielen').update({
+        goedkeuring:     'geweigerd',
+        weigeringsreden: reden || null,
+        beoordeeld_op:   new Date().toISOString(),
+        beoordeeld_door: user?.id ?? null,
+      }).eq('id', id);
+      if (error) throw error;
+      toonToast(`Aanvraag van ${naam} geweigerd.`, 'succes');
+      await laadGebruikers();
+    } catch (fout) {
+      toonToast('Kon aanvraag niet weigeren: ' + (fout?.message ?? ''), 'fout');
+    }
+  };
 
   async function herlaadFinCache() {
     try {

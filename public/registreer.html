@@ -53,9 +53,8 @@
         </div>
         <div class="formulier-groep">
           <label for="reg-email">E-mailadres *</label>
-          <input type="email" id="reg-email" required readonly
-                 style="background:var(--kleur-zand)">
-          <div class="hulptekst">E-mailadres is gekoppeld aan de uitnodiging.</div>
+          <input type="email" id="reg-email" required autocomplete="email">
+          <div class="hulptekst" id="email-hulp">E-mailadres is gekoppeld aan de uitnodiging.</div>
         </div>
         <div class="formulier-groep">
           <label for="nieuw-wachtwoord">Wachtwoord *</label>
@@ -71,6 +70,32 @@
         <div class="formulier-groep">
           <label for="telefoon">Telefoon</label>
           <input type="tel" id="telefoon" placeholder="0479 00 00 00">
+        </div>
+
+        <!-- Enkel bij zelfregistratie: een beheerder die je uitnodigt kent
+             je al, maar bij een aanvraag van een onbekende helpen deze
+             gegevens om te beoordelen én schelen ze later invulwerk. -->
+        <div id="extra-gegevens" class="verborgen">
+          <div class="formulier-groep">
+            <label for="reg-adres">Adres</label>
+            <input type="text" id="reg-adres" placeholder="Straat 1, 9000 Gent" autocomplete="street-address">
+          </div>
+          <div class="formulier-rij">
+            <div class="formulier-groep">
+              <label for="reg-geboorte">Geboortedatum</label>
+              <input type="date" id="reg-geboorte">
+            </div>
+            <div class="formulier-groep">
+              <label for="reg-hobby">Hobby's / Sporten</label>
+              <input type="text" id="reg-hobby" placeholder="bv. Badminton, klimmen" maxlength="200">
+            </div>
+          </div>
+          <div class="formulier-groep">
+            <label for="reg-motivatie">Waarom wil je lesgeven bij SportFun?</label>
+            <textarea id="reg-motivatie" rows="3" maxlength="500"
+                      placeholder="Vertel kort iets over jezelf en je ervaring."></textarea>
+            <div class="hulptekst">Helpt de beheerder bij het beoordelen van je aanvraag.</div>
+          </div>
         </div>
 
         <div id="reg-fout" class="verborgen" style="
@@ -93,9 +118,9 @@
   <div id="toast-container"></div>
 
   <script type="module">
-    import { supabase } from './js/supabase.js?v=1785844234240';
-    import { valideerUitnodiging, stuurDoorOpRol } from './js/auth.js?v=1785844234240';
-    import { toonToast } from './js/utils.js?v=1785844234240';
+    import { supabase } from './js/supabase.js?v=1785845328909';
+    import { valideerUitnodiging, stuurDoorOpRol } from './js/auth.js?v=1785845328909';
+    import { toonToast } from './js/utils.js?v=1785845328909';
 
     let uitnodiging = null;
 
@@ -103,8 +128,11 @@
       const params = new URLSearchParams(window.location.search);
       const token  = params.get('token');
 
+      // Zonder token: zelfregistratie. Iemand die de site vindt kan zich
+      // aanmelden; een beheerder beoordeelt de aanvraag nadien. Vroeger
+      // gaf dit meteen "ongeldige uitnodiging".
       if (!token) {
-        document.getElementById('ongeldige-token').classList.remove('verborgen');
+        toonZelfregistratie();
         return;
       }
 
@@ -117,9 +145,26 @@
 
       // Geldige uitnodiging — toon formulier
       document.getElementById('registreer-sectie').classList.remove('verborgen');
-      document.getElementById('reg-email').value = uitnodiging.email;
+      const emailVeld = document.getElementById('reg-email');
+      emailVeld.value = uitnodiging.email;
+      emailVeld.readOnly = true;
+      emailVeld.style.background = 'var(--kleur-zand)';
       document.getElementById('uitnodiging-info').textContent =
         `✓ Je bent uitgenodigd als ${rolLabel(uitnodiging.rol)}.`;
+    }
+
+    /** Toon het formulier in zelfregistratiemodus. */
+    function toonZelfregistratie() {
+      document.getElementById('registreer-sectie').classList.remove('verborgen');
+      document.getElementById('extra-gegevens').classList.remove('verborgen');
+      document.getElementById('email-hulp').textContent =
+        'Hierop ontvang je bericht zodra je aanvraag beoordeeld is.';
+      const info = document.getElementById('uitnodiging-info');
+      info.innerHTML = '📝 <strong>Aanvraag als lesgever.</strong> '
+        + 'Vul je gegevens in. Een beheerder bekijkt je aanvraag; '
+        + 'pas na goedkeuring kun je inloggen.';
+      document.getElementById('reg-knop').textContent = 'Aanvraag indienen';
+      document.querySelector('.logo-sub').textContent = 'Aanvraag indienen';
     }
 
     document.getElementById('registreer-formulier').addEventListener('submit', async (e) => {
@@ -153,47 +198,79 @@
         return;
       }
 
+      const isAanvraag = !uitnodiging;
       const knop = document.getElementById('reg-knop');
       knop.disabled = true;
-      knop.textContent = 'Account aanmaken…';
+      knop.textContent = isAanvraag ? 'Aanvraag indienen…' : 'Account aanmaken…';
 
       try {
-        // Maak auth-gebruiker aan
+        // Maak auth-gebruiker aan.
+        //
+        // De rol gaat NIET meer mee als metadata: die kwam uit deze
+        // browser en was dus door de gebruiker te kiezen. De trigger
+        // maakt elk profiel aan als 'lesgever' met status 'wacht'.
+        // Bij een uitnodiging wordt dat hieronder server-side rechtgezet.
         const { data, error } = await supabase.auth.signUp({
           email,
           password: ww,
-          options: {
-            data: {
-              voornaam,
-              achternaam,
-              rol: uitnodiging.rol,
-            }
-          }
+          options: { data: { voornaam, achternaam } }
         });
 
         if (error) throw error;
 
         if (data.user) {
-          // Profiel bijwerken met extra gegevens (trigger heeft het basisrecord al aangemaakt)
-          const { error: profielFout } = await supabase.from('profielen').upsert({
-            id:               data.user.id,
+          // Eigen gegevens aanvullen. Rol en goedkeuring zitten hier
+          // bewust niet bij: die worden door een databasetrigger
+          // tegengehouden voor niet-beheerders.
+          const profiel = {
+            id:         data.user.id,
             voornaam,
             achternaam,
             email,
-            rol:              uitnodiging.rol,
-            telefoon:         telefoon || null,
-            uitgenodigd_door: uitnodiging.uitgenodigd_door,
-          }, { onConflict: 'id' });
-
-          if (profielFout) {
-            console.warn('[registreer] Profiel bijwerken mislukt:', profielFout.message);
-            // Niet fataal — auth-account bestaat, gebruiker kan nog inloggen
+            telefoon:   telefoon || null,
+          };
+          if (isAanvraag) {
+            profiel.adres         = document.getElementById('reg-adres').value.trim() || null;
+            profiel.geboortedatum = document.getElementById('reg-geboorte').value || null;
+            profiel.hobby_sporten = document.getElementById('reg-hobby').value.trim() || null;
+            profiel.motivatie     = document.getElementById('reg-motivatie').value.trim() || null;
           }
 
-          // Markeer uitnodiging als gebruikt (enkel na succesvolle account-aanmaak)
-          await supabase.from('uitnodigingen')
-            .update({ gebruikt: true })
-            .eq('id', uitnodiging.id);
+          const { error: profielFout } = await supabase
+            .from('profielen').upsert(profiel, { onConflict: 'id' });
+          if (profielFout) {
+            console.warn('[registreer] Profiel bijwerken mislukt:', profielFout.message);
+            // Niet fataal — het account bestaat en de beheerder ziet de aanvraag.
+          }
+
+          // Uitnodiging verzilveren: dit zet server-side de juiste rol en
+          // keurt meteen goed. Alleen een geldig token kan dat, dus is dit
+          // de enige weg naar een andere rol dan 'lesgever'.
+          if (!isAanvraag) {
+            const { error: verzilverFout } =
+              await supabase.rpc('verzilver_uitnodiging', { p_token: uitnodiging.token });
+            if (verzilverFout) {
+              console.error('[registreer] Uitnodiging verzilveren mislukt:', verzilverFout.message);
+              throw new Error(
+                'Je account is aangemaakt, maar de uitnodiging kon niet verwerkt worden. '
+                + 'Vraag een beheerder om je account goed te keuren.');
+            }
+          }
+        }
+
+        if (isAanvraag) {
+          document.getElementById('registreer-sectie').innerHTML = `
+            <div style="text-align:center;padding:10px">
+              <div style="font-size:2rem;margin-bottom:12px">✅</div>
+              <h3 style="margin-bottom:8px">Aanvraag ingediend</h3>
+              <p style="font-size:0.88rem;color:var(--kleur-grijs);margin-bottom:20px">
+                Een beheerder bekijkt je aanvraag. Je kunt pas inloggen zodra
+                die is goedgekeurd — je krijgt daar bericht van op
+                <strong>${email.replace(/[<>&"]/g, '')}</strong>.
+              </p>
+              <a href="index.html" class="knop knop-omtrek">Terug naar login</a>
+            </div>`;
+          return;
         }
 
         toonToast('Account aangemaakt! Je wordt doorgestuurd…', 'succes');
@@ -201,7 +278,7 @@
 
       } catch (fout) {
         knop.disabled = false;
-        knop.textContent = 'Account aanmaken';
+        knop.textContent = isAanvraag ? 'Aanvraag indienen' : 'Account aanmaken';
         const msg = fout.message ?? '';
         if (msg.includes('already registered') || msg.includes('already been registered')) {
           // Account bestaat al (bv. door de beheerder aangemaakt) — stuur naar

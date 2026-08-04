@@ -7,8 +7,8 @@
  * @module auth
  */
 
-import { supabase } from './supabase.js?v=1785844234240';
-import { ontsnap } from './utils.js?v=1785844234240';
+import { supabase } from './supabase.js?v=1785845328909';
+import { ontsnap } from './utils.js?v=1785845328909';
 
 // ── Logout altijd beschikbaar ───────────────────────────────────────
 // Koppelt de uitlogknop zodra het DOM klaar is — defensief verpakt
@@ -111,6 +111,37 @@ export async function login(email, wachtwoord) {
       password: wachtwoord,
     });
     if (error) throw error;
+
+    // Toegangscontrole ná het aanmelden.
+    //
+    // Een account dat nog op goedkeuring wacht, geweigerd is of
+    // gedeactiveerd werd, mag niet verder. We melden hier meteen af zodat
+    // er geen bruikbare sessie achterblijft.
+    //
+    // Dit is de nette melding voor de gebruiker, niet de beveiliging zelf:
+    // die zit in de database. eigen_rol() geeft NULL voor zo'n account,
+    // waardoor elke policy die op de rol steunt dichtvalt.
+    const { data: profiel } = await supabase
+      .from('profielen')
+      .select('goedkeuring, actief, weigeringsreden')
+      .eq('id', data.user.id)
+      .maybeSingle();
+
+    if (profiel && (profiel.goedkeuring !== 'goedgekeurd' || profiel.actief === false)) {
+      await supabase.auth.signOut();
+      let boodschap;
+      if (profiel.goedkeuring === 'wacht') {
+        boodschap = 'Je aanvraag wacht nog op goedkeuring door een beheerder. '
+          + 'Je krijgt bericht zodra die beoordeeld is.';
+      } else if (profiel.goedkeuring === 'geweigerd') {
+        boodschap = 'Je aanvraag is niet goedgekeurd.'
+          + (profiel.weigeringsreden ? ` Reden: ${profiel.weigeringsreden}` : '');
+      } else {
+        boodschap = 'Dit account is niet meer actief. Neem contact op met een beheerder.';
+      }
+      return { gebruiker: null, fout: boodschap };
+    }
+
     return { gebruiker: data.user, fout: null };
   } catch (fout) {
     let boodschap = 'Aanmelden mislukt. Controleer je e-mail en wachtwoord.';

@@ -7,14 +7,14 @@
  * @module contracten
  */
 
-import { supabase } from './supabase.js?v=1785844234240';
-import { toonToast, datumNaarNL, ontsnap, lokaleISO, formateerIBAN, drukHTML, isAfgelopenKamp } from './utils.js?v=1785844234240';
-import { maakNotificatie } from './auth.js?v=1785844234240';
+import { supabase } from './supabase.js?v=1785845328909';
+import { toonToast, datumNaarNL, ontsnap, lokaleISO, formateerIBAN, drukHTML, isAfgelopenKamp } from './utils.js?v=1785845328909';
+import { maakNotificatie } from './auth.js?v=1785845328909';
 import {
   haalLimietenOp, haalStandaardVergoedingOp,
   berekenGewerkteDagen, berekenContractTotaal, formaatBedrag,
   haalJaarTotaalLesgeverOp, logContractActie, KM_TARIEF_2026
-} from './financieel.js?v=1785844234240';
+} from './financieel.js?v=1785845328909';
 
 // ── Automatische contractgeneratie bij koppeling ────────────────────
 
