@@ -7,14 +7,14 @@
  * @module contracten
  */
 
-import { supabase } from './supabase.js?v=1785830659491';
-import { toonToast, datumNaarNL, ontsnap, lokaleISO, formateerIBAN, drukHTML, isAfgelopenKamp } from './utils.js?v=1785830659491';
-import { maakNotificatie } from './auth.js?v=1785830659491';
+import { supabase } from './supabase.js?v=1785840805867';
+import { toonToast, datumNaarNL, ontsnap, lokaleISO, formateerIBAN, drukHTML, isAfgelopenKamp } from './utils.js?v=1785840805867';
+import { maakNotificatie } from './auth.js?v=1785840805867';
 import {
   haalLimietenOp, haalStandaardVergoedingOp,
   berekenGewerkteDagen, berekenContractTotaal, formaatBedrag,
-  haalJaarTotaalLesgeverOp, logContractActie
-} from './financieel.js?v=1785830659491';
+  haalJaarTotaalLesgeverOp, logContractActie, KM_TARIEF_2026
+} from './financieel.js?v=1785840805867';
 
 // ── Automatische contractgeneratie bij koppeling ────────────────────
 
@@ -213,7 +213,14 @@ const ORG_POLISNR     = 'WD/379360530000';
 
 // Kilometertarieven verplaatsingsonkosten (moeten overeenkomen met de
 // vervoerknoppen in het contract-bewerkscherm van admin.html).
-const AUTO_KM_TARIEF  = 0.4449; // auto — periode 1/7/2025 – 30/6/2026
+//
+// Het autotarief komt uit financieel.js in plaats van hier opnieuw te
+// staan. Deze constante stond eerder los op 0,4449 en bleef daardoor op
+// het verlopen tarief hangen toen financieel.js al gecorrigeerd was --
+// met als gevolg dat elk afgedrukt contract een verkeerd tarief vermeldde
+// in artikel 6 ("Toegepaste tarieven: auto .../km"). Eén bron voorkomt
+// dat die twee opnieuw uiteenlopen.
+const AUTO_KM_TARIEF  = KM_TARIEF_2026;
 const FIETS_KM_TARIEF = 0.37;   // fiets — 2026
 
 /** €-bedrag met 2 tot 4 decimalen (voor km-tarieven, bv. € 0,4449). */
@@ -498,7 +505,18 @@ export function genereerContractHTML(lesgever, kamp, opties = {}) {
     .reduce((som, t) => som + dagBedrag * Number(contract[t.veld] ?? 0), 0)
     .toFixed(2);
   const eindtotaal = +(vergoedingTotaal + extraTotaal + kmTotaal).toFixed(2);
-  const heeftFinancieelData = dagen > 0 || km > 0 || extraTotaal > 0;
+
+  // opties.verbergBedragen — de versie die de lesgever zelf te zien krijgt.
+  //
+  // Er blijft één overeenkomst in de database staan en de handtekening hangt
+  // daaraan vast; enkel de weergave verschilt. De lesgever ziet dus geen
+  // bedragen, dagaantallen of tarieven, de beheerder wel. Zet deze optie
+  // daarom NOOIT op basis van iets uit de pagina zelf, maar enkel op de
+  // plaatsen die per definitie lesgeverskant zijn (profiel.html en de
+  // contractmodal), anders lekt het onderscheid weg.
+  const verbergBedragen = opties.verbergBedragen === true;
+  const heeftFinancieelData =
+    !verbergBedragen && (dagen > 0 || km > 0 || extraTotaal > 0);
 
   // ── Escaped database-waarden voor veilige HTML-injectie ───────────────────
   const eLgVoornaam      = ontsnap(lesgever.voornaam ?? '');
@@ -959,15 +977,20 @@ export function genereerContractHTML(lesgever, kamp, opties = {}) {
     <div class="artikel-titel">Vergoeding</div>
     <p class="artikel-inhoud">
       De sportclub betaalt een forfaitaire onkostenvergoeding voor het verrichten van de taken
-      opgesomd in artikel 1. Het precieze bedrag is opgenomen in het financieel overzicht
-      onderaan dit contract. De vrijwilliger verklaart hierbij op eer dat hij/zij in de loop van
+      opgesomd in artikel 1. ${verbergBedragen
+        ? 'Het precieze bedrag wordt afzonderlijk meegedeeld door de sportclub.'
+        : 'Het precieze bedrag is opgenomen in het financieel overzicht onderaan dit contract.'}
+      De vrijwilliger verklaart hierbij op eer dat hij/zij in de loop van
       het kalenderjaar nooit een forfaitaire onkostenvergoeding zal ontvangen voor vrijwilligerswerk
       die in totaal hoger is dan de wettelijk toegestane maxima (Wet van 3 juli 2005
       betreffende de rechten van vrijwilligers).
-      ${km > 0 ? `Daarnaast wordt een verplaatsingsonkostenvergoeding
+      ${km > 0 && !verbergBedragen ? `Daarnaast wordt een verplaatsingsonkostenvergoeding
       ${Math.abs(tarief - FIETS_KM_TARIEF) < 0.005 ? 'met de fiets' : 'met de auto'} van
       <strong>${eurKm(tarief)}/km</strong> uitbetaald, met een maximum van 2.000 km per jaar.
       Toegepaste tarieven: auto ${eurKm(AUTO_KM_TARIEF)}/km · fiets ${eurKm(FIETS_KM_TARIEF)}/km.` : ''}
+      ${km > 0 && verbergBedragen ? `Daarnaast wordt een verplaatsingsonkostenvergoeding
+      ${Math.abs(tarief - FIETS_KM_TARIEF) < 0.005 ? 'met de fiets' : 'met de auto'} uitbetaald,
+      met een maximum van 2.000 km per jaar.` : ''}
     </p>
   </div>
 </div>
@@ -1463,8 +1486,20 @@ export function renderContractModal(contract, lesgever = null) {
   // de profielpagina niet.
   let weergave;
   if (lesgever && contract.kampen) {
-    const doc = genereerContractHTML(lesgever, contract.kampen, contract)
-      .replace('window.print()', '/* niet automatisch afdrukken in het venster */');
+    // Deze modal is per definitie lesgeverskant: hier bekijkt en ondertekent
+    // de lesgever zijn eigen contract. Vandaar verbergBedragen.
+    //
+    // Het contract wordt nu ook expliciet als opties.contract meegegeven.
+    // Voorheen ging het volledige contract-object als opties mee, waardoor
+    // opties.contract undefined was en het financieel blok toevallig al
+    // wegviel -- met als neveneffect dat ook de opsteldatum en de
+    // handtekening niet klopten. Nu is het bedoeld gedrag in plaats van
+    // een gelukkig ongeluk.
+    const doc = genereerContractHTML(lesgever, contract.kampen, {
+      contract,
+      ondertekendOp: contract.ondertekend_op,
+      verbergBedragen: true,
+    }).replace('window.print()', '/* niet automatisch afdrukken in het venster */');
     weergave = `
       <iframe title="Vrijwilligersovereenkomst"
               srcdoc="${ontsnap(doc)}"

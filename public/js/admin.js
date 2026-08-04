@@ -6,10 +6,10 @@
  * @module admin
  */
 
-import { supabase, maakGebruikerViaSignup } from './supabase.js?v=1785830659491';
-import { toonToast, datumNaarNL, genereerToken, ontsnap, lokaleISO, toonKampStatus, bevestig } from './utils.js?v=1785830659491';
-import { genereerContractTekst, slaContractOp } from './contracten.js?v=1785830659491';
-import { maakNotificatie } from './auth.js?v=1785830659491';
+import { supabase, maakGebruikerViaSignup } from './supabase.js?v=1785840805867';
+import { toonToast, datumNaarNL, genereerToken, ontsnap, lokaleISO, toonKampStatus, bevestig } from './utils.js?v=1785840805867';
+import { genereerContractTekst, slaContractOp } from './contracten.js?v=1785840805867';
+import { maakNotificatie } from './auth.js?v=1785840805867';
 
 // ── Kampbeheer ──────────────────────────────────────────────────────
 
@@ -393,7 +393,7 @@ export async function koppelLesgever(kampID, lesgeverID, kampNaam, direct = fals
     // Automatisch contract aanmaken als status meteen 'bevestigd' is
     if (direct) {
       try {
-        const { genereerContractAutomatisch } = await import('./contracten.js?v=1785830659491');
+        const { genereerContractAutomatisch } = await import('./contracten.js?v=1785840805867');
         const contract = await genereerContractAutomatisch(lesgeverID, kampID);
         if (contract) {
           toonToast(`Lesgever gekoppeld aan "${kampNaam}". Contract automatisch aangemaakt.`, 'succes');
@@ -431,7 +431,7 @@ async function stuurKoppelingNotificatie(lesgeverID, kampNaam, direct = false) {
   await maakNotificatie(lesgeverID, 'ingepland', bericht, 'planner.html');
 
   try {
-    const { supabase: sb } = await import('./supabase.js?v=1785830659491');
+    const { supabase: sb } = await import('./supabase.js?v=1785840805867');
     await sb.functions.invoke('stuur-email-notificatie', {
       body: { type: direct ? 'koppeling_direct' : 'uitnodiging', lesgeverID, kampNaam },
     });
