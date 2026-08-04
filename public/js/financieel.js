@@ -14,8 +14,25 @@ import { supabase } from './supabase.js?v=1785693103237';
 import { toonToast } from './utils.js?v=1785693103237';
 
 // ── Constanten (synced met financiele_limieten tabel) ─────────────────
+//
+// Dit zijn TERUGVALWAARDEN. haalLimietenOp() leest de echte cijfers uit
+// financiele_limieten; deze constanten gelden enkel als die query faalt.
+// Wijk je hier iets af, wijzig dan ook die tabel — anders rekent de app
+// met andere bedragen dan hier staan.
 export const HUIDIG_JAAR = new Date().getFullYear();
-export const KM_TARIEF_2026   = 0.4449; // autotarief 1/7/2025 – 30/6/2026
+
+// LET OP: het kilometertarief loopt van 1 juli tot 30 juni, niet per
+// kalenderjaar. De naam zegt 2026, maar het bedrag verspringt op 1 juli.
+// Verloopt dus jaarlijks — controleer het elke zomer opnieuw.
+//
+//   1/7/2024 – 30/6/2025   € 0,4415
+//   1/7/2025 – 30/6/2026   € 0,4449
+//   1/7/2026 – 30/6/2027   € 0,4761   ← huidige waarde
+//
+// Bron: Vlaams Steunpunt Vrijwilligerswerk (vlaanderenvrijwilligt.be).
+// Voor de fiets geldt een apart tarief van € 0,37/km in 2026.
+export const KM_TARIEF_2026   = 0.4761;
+
 export const MAX_PER_DAG_2026 = 44.02;
 export const MAX_PER_JAAR_2026 = 1760.83;
 
