@@ -1062,8 +1062,8 @@
 <div id="toast-container"></div>
 
 <script type="module">
-  import { supabase } from './js/supabase.js?v=1785826676364';
-  import { checkSessie, haalProfielOp, vulNavigatieIn, controleerToegang, initialiseerNotificatieBel, maakNotificatie } from './js/auth.js?v=1785826676364';
+  import { supabase } from './js/supabase.js?v=1785830511776';
+  import { checkSessie, haalProfielOp, vulNavigatieIn, controleerToegang, initialiseerNotificatieBel, maakNotificatie } from './js/auth.js?v=1785830511776';
   import {
     haalAlleKampenOp, slaKampOp, haalKampLesgeversOp,
     koppelLesgever, ontkoppelLesgever,
@@ -1073,20 +1073,20 @@
     genereerContractVoorLesgever, archiveerVerloopenKampen,
     haalBeschikbaarhedenMatrixOp,
     renderGebruikerRij, renderKampRij, kopieerKamp
-  } from './js/admin.js?v=1785826676364';
-  import { genereerKampDagen } from './js/planner.js?v=1785826676364';
+  } from './js/admin.js?v=1785830511776';
+  import { genereerKampDagen } from './js/planner.js?v=1785830511776';
   import {
     nieuweFilterState, filterKampen, splitsArchief, renderFilterBalk, haalKoppelingsMapOp
-  } from './js/kampfilter.js?v=1785826676364';
-  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, datumNaarNL, bevestig, kopieerNaarKlembord, lokaleISO, ontsnap, formateerIBAN, drukHTML, downloadBestand, isAfgelopenKamp } from './js/utils.js?v=1785826676364';
+  } from './js/kampfilter.js?v=1785830511776';
+  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, datumNaarNL, bevestig, kopieerNaarKlembord, lokaleISO, ontsnap, formateerIBAN, drukHTML, downloadBestand, isAfgelopenKamp } from './js/utils.js?v=1785830511776';
   import {
     haalOverzichtPerLesgeverOp, haalAlleContractenFinancieelOp,
     haalLimietenOp, valideerContract, berekenContractTotaal,
     haalJaarTotaalLesgeverOp, markeerBetaaldStatus,
     formaatBedrag, contractStatusPil, slaContractBijwerkenOp, logContractActie,
     berekenGewerkteDagen, HUIDIG_JAAR, MAX_PER_JAAR_2026
-  } from './js/financieel.js?v=1785826676364';
-  import { openContractAfdrukken, genereerContractTekst, genereerContractHTML } from './js/contracten.js?v=1785826676364';
+  } from './js/financieel.js?v=1785830511776';
+  import { openContractAfdrukken, genereerContractTekst, genereerContractHTML } from './js/contracten.js?v=1785830511776';
 
   let huidigProfiel      = null;
   let alleKampen         = [];
@@ -2319,6 +2319,13 @@
   let koppelingsMap     = new Map();
   let kampFilterGerenderd = false;
 
+  // Kamp-detail (lesgevers koppelen): laatst opgehaalde data per kamp, zodat
+  // het aan/uit zetten van de "toon niet-beschikbaar"-filter geen nieuwe
+  // databasecall vergt — enkel laadKampDetailInline() haalt echt op.
+  const kampDetailCache = new Map();
+  // KampID's waarvoor niet-beschikbare lesgevers momenteel WEL getoond worden.
+  const toonNietBeschikbaarSet = new Set();
+
   /**
    * Laad de kampen en render filter + tabel.
    */
@@ -2609,16 +2616,43 @@
       haalKoppelingenOverzichtOp(kampID),
     ]);
 
+    kampDetailCache.set(kampID, { kamp, beschikbaarheden, koppelingen });
+    renderKampDetailInline(kampID);
+  }
+
+  window._toggleNietBeschikbaar = (kampID) => {
+    if (toonNietBeschikbaarSet.has(kampID)) toonNietBeschikbaarSet.delete(kampID);
+    else toonNietBeschikbaarSet.add(kampID);
+    renderKampDetailInline(kampID);
+  };
+
+  function renderKampDetailInline(kampID) {
+    const container = document.getElementById('kamp-detail-' + kampID);
+    const cache = kampDetailCache.get(kampID);
+    if (!container || !cache) return;
+    const { kamp, beschikbaarheden, koppelingen } = cache;
+
     const isOpen = kamp.beschikbaarheid_open ?? false;
     const bevestigdIDs = new Set(
       koppelingen.filter(k => k.status === 'bevestigd').map(k => k.profielen?.id).filter(Boolean)
     );
     const beschikbaarMap = new Map(beschikbaarheden.map(b => [b.lesgever_id, b]));
     const gekoppeldLijst = koppelingen.filter(k => k.status === 'bevestigd');
-    const ongekoppeld = alleGebruikers.filter(u =>
+    const ongekoppeldAlles = alleGebruikers.filter(u =>
       u.actief && !bevestigdIDs.has(u.id) &&
       ['lesgever', 'extra_hulp', 'coordinator', 'admin'].includes(u.rol)
     );
+
+    // Wie expliciet "niet beschikbaar" heeft doorgegeven, telt niet mee als
+    // koppelkandidaat en wordt standaard verborgen — bij veel lesgevers is
+    // de lijst anders nodeloos lang met mensen die toch al hebben afgezegd.
+    // "Geen opgave" blijft wél altijd zichtbaar: die mensen kunnen nog.
+    const toonNietBeschikbaar = toonNietBeschikbaarSet.has(kampID);
+    const isNietBeschikbaar = (u) => beschikbaarMap.get(u.id)?.beschikbaar === false;
+    const nietBeschikbaarAantal = ongekoppeldAlles.filter(isNietBeschikbaar).length;
+    const ongekoppeld = toonNietBeschikbaar
+      ? ongekoppeldAlles
+      : ongekoppeldAlles.filter(u => !isNietBeschikbaar(u));
 
     const rolNaamMap  = { lesgever:'Lesgever', extra_hulp:'Extra hulp', coordinator:'Coördinator', admin:'Beheerder' };
     const rolKleurMap = { lesgever:'badge-limoen', extra_hulp:'badge-zand', coordinator:'badge-groen', admin:'badge-donker' };
@@ -2659,7 +2693,9 @@
         }).join('');
 
     const ongekoppeldHTML = ongekoppeld.length === 0
-      ? '<p class="font-klein kleur-grijs">Alle actieve lesgevers zijn al gekoppeld.</p>'
+      ? (nietBeschikbaarAantal > 0 && !toonNietBeschikbaar
+          ? '<p class="font-klein kleur-grijs">Iedereen is gekoppeld of heeft laten weten niet beschikbaar te zijn. Klik op "Toon niet-beschikbaar" hierboven om ze alsnog te zien.</p>'
+          : '<p class="font-klein kleur-grijs">Alle actieve lesgevers zijn al gekoppeld.</p>')
       : `<div style="max-height:360px;overflow-y:auto;border:1px solid var(--kleur-lichtgrijs);border-radius:8px;background:var(--kleur-wit)">
           ${ongekoppeld.map(u => {
             const bes = beschikbaarMap.get(u.id);
@@ -2734,14 +2770,18 @@
           ${gekoppeldHTML}
         </div>
         <div>
-          <h4 style="margin-bottom:8px;font-size:0.9rem;color:var(--kleur-donkergroen);display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <h4 style="margin-bottom:8px;font-size:0.9rem;color:var(--kleur-donkergroen);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
             <span>Koppelen <span class="badge badge-grijs" style="margin-left:6px">${ongekoppeld.length}</span></span>
             <button class="knop knop-omtrek knop-klein" title="Vernieuw beschikbaarheid — dit paneel ververst niet vanzelf wanneer een lesgever net iets doorgeeft"
                     onclick="window._verversKampDetail('${kampID}', this)">🔄</button>
           </h4>
-          <div style="display:flex;gap:14px;margin-bottom:8px;font-size:0.76rem;color:var(--kleur-grijs)">
+          <div style="display:flex;gap:14px;margin-bottom:8px;font-size:0.76rem;color:var(--kleur-grijs);flex-wrap:wrap">
             <span>🟢 Beschikbaar</span><span>🔴 Niet beschikbaar</span><span>⚪ Geen opgave</span>
           </div>
+          ${nietBeschikbaarAantal > 0 ? `<button class="knop knop-omtrek knop-klein" style="margin-bottom:10px"
+                  onclick="window._toggleNietBeschikbaar('${kampID}')">
+            ${toonNietBeschikbaar ? `🙈 Verberg niet-beschikbaar (${nietBeschikbaarAantal})` : `🔴 Toon niet-beschikbaar (${nietBeschikbaarAantal})`}
+          </button>` : ''}
           ${!isOpen ? `<div class="font-klein" style="margin-bottom:10px;padding:10px 14px;background:rgba(255,193,7,0.08);border:1px solid rgba(255,193,7,0.3);border-radius:8px;color:#856404">
             💡 Beschikbaarheid staat gesloten: lesgevers zien dit kamp niet op hun beschikbaarheidspagina en kunnen dus niets doorgeven. Elke bol blijft ⚪ tot je hierboven op <strong>Openzetten</strong> klikt — ook als iemand je mondeling al liet weten beschikbaar te zijn.
           </div>` : ''}
