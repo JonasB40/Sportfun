@@ -1062,8 +1062,8 @@
 <div id="toast-container"></div>
 
 <script type="module">
-  import { supabase } from './js/supabase.js?v=1785693103237';
-  import { checkSessie, haalProfielOp, vulNavigatieIn, controleerToegang, initialiseerNotificatieBel, maakNotificatie } from './js/auth.js?v=1785693103237';
+  import { supabase } from './js/supabase.js?v=1785826676364';
+  import { checkSessie, haalProfielOp, vulNavigatieIn, controleerToegang, initialiseerNotificatieBel, maakNotificatie } from './js/auth.js?v=1785826676364';
   import {
     haalAlleKampenOp, slaKampOp, haalKampLesgeversOp,
     koppelLesgever, ontkoppelLesgever,
@@ -1073,20 +1073,20 @@
     genereerContractVoorLesgever, archiveerVerloopenKampen,
     haalBeschikbaarhedenMatrixOp,
     renderGebruikerRij, renderKampRij, kopieerKamp
-  } from './js/admin.js?v=1785693103237';
-  import { genereerKampDagen } from './js/planner.js?v=1785693103237';
+  } from './js/admin.js?v=1785826676364';
+  import { genereerKampDagen } from './js/planner.js?v=1785826676364';
   import {
     nieuweFilterState, filterKampen, splitsArchief, renderFilterBalk, haalKoppelingsMapOp
-  } from './js/kampfilter.js?v=1785693103237';
-  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, datumNaarNL, bevestig, kopieerNaarKlembord, lokaleISO, ontsnap, formateerIBAN, drukHTML, downloadBestand, isAfgelopenKamp } from './js/utils.js?v=1785693103237';
+  } from './js/kampfilter.js?v=1785826676364';
+  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, datumNaarNL, bevestig, kopieerNaarKlembord, lokaleISO, ontsnap, formateerIBAN, drukHTML, downloadBestand, isAfgelopenKamp } from './js/utils.js?v=1785826676364';
   import {
     haalOverzichtPerLesgeverOp, haalAlleContractenFinancieelOp,
     haalLimietenOp, valideerContract, berekenContractTotaal,
     haalJaarTotaalLesgeverOp, markeerBetaaldStatus,
     formaatBedrag, contractStatusPil, slaContractBijwerkenOp, logContractActie,
     berekenGewerkteDagen, HUIDIG_JAAR, MAX_PER_JAAR_2026
-  } from './js/financieel.js?v=1785693103237';
-  import { openContractAfdrukken, genereerContractTekst, genereerContractHTML } from './js/contracten.js?v=1785693103237';
+  } from './js/financieel.js?v=1785826676364';
+  import { openContractAfdrukken, genereerContractTekst, genereerContractHTML } from './js/contracten.js?v=1785826676364';
 
   let huidigProfiel      = null;
   let alleKampen         = [];
@@ -2734,17 +2734,35 @@
           ${gekoppeldHTML}
         </div>
         <div>
-          <h4 style="margin-bottom:8px;font-size:0.9rem;color:var(--kleur-donkergroen)">
-            Koppelen <span class="badge badge-grijs" style="margin-left:6px">${ongekoppeld.length}</span>
+          <h4 style="margin-bottom:8px;font-size:0.9rem;color:var(--kleur-donkergroen);display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <span>Koppelen <span class="badge badge-grijs" style="margin-left:6px">${ongekoppeld.length}</span></span>
+            <button class="knop knop-omtrek knop-klein" title="Vernieuw beschikbaarheid — dit paneel ververst niet vanzelf wanneer een lesgever net iets doorgeeft"
+                    onclick="window._verversKampDetail('${kampID}', this)">🔄</button>
           </h4>
           <div style="display:flex;gap:14px;margin-bottom:8px;font-size:0.76rem;color:var(--kleur-grijs)">
             <span>🟢 Beschikbaar</span><span>🔴 Niet beschikbaar</span><span>⚪ Geen opgave</span>
           </div>
+          ${!isOpen ? `<div class="font-klein" style="margin-bottom:10px;padding:10px 14px;background:rgba(255,193,7,0.08);border:1px solid rgba(255,193,7,0.3);border-radius:8px;color:#856404">
+            💡 Beschikbaarheid staat gesloten: lesgevers zien dit kamp niet op hun beschikbaarheidspagina en kunnen dus niets doorgeven. Elke bol blijft ⚪ tot je hierboven op <strong>Openzetten</strong> klikt — ook als iemand je mondeling al liet weten beschikbaar te zijn.
+          </div>` : ''}
           ${ongekoppeldHTML}
           ${geenLesgeversHint}
         </div>
       </div>`;
   }
+
+  window._verversKampDetail = async (kampID, knop) => {
+    knop.disabled = true;
+    const oud = knop.textContent;
+    knop.textContent = '⏳';
+    try {
+      await laadKampDetailInline(kampID);
+    } finally {
+      // Na een herlaad bestaat de knop zelf niet meer (nieuwe innerHTML) —
+      // knop.isConnected voorkomt dat we op een verweesd element schrijven.
+      if (knop.isConnected) { knop.disabled = false; knop.textContent = oud; }
+    }
+  };
 
   window._koppelDirect = async (lgID, kampID, naam, knop) => {
     knop.disabled = true; knop.textContent = '⏳';

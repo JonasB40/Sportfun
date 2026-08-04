@@ -7,8 +7,8 @@
  * @module kampfilter
  */
 
-import { supabase } from './supabase.js?v=1785693103237';
-import { isAfgelopenKamp } from './utils.js?v=1785693103237';
+import { supabase } from './supabase.js?v=1785826676364';
+import { isAfgelopenKamp } from './utils.js?v=1785826676364';
 
 // ── Seizoenen ────────────────────────────────────────────────────────
 export const SEIZOENEN = {
