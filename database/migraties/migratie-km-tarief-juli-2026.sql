@@ -1,3 +1,4 @@
+-- UITGEVOERD op 2026-08-04.
 -- ============================================================
 -- Migratie: kilometertarief naar € 0,4761 (1/7/2026 – 30/6/2027)
 -- ============================================================
@@ -53,15 +54,14 @@ UPDATE financiele_limieten
 --
 -- Het contract op 0,3700 blijft staan: dat is het fietstarief.
 
+-- Alleen km_tarief wijzigen. totaal_bedrag is een GENERATED-kolom: de
+-- database rekent die zelf uit met dezelfde formule (inclusief
+-- kilometers * km_tarief) en werkt hem dus automatisch bij. Hem hier
+-- meegeven levert:
+--   ERROR 428C9: column "totaal_bedrag" can only be updated to DEFAULT
+
 UPDATE contracten
-   SET km_tarief     = 0.4761,
-       totaal_bedrag = round(
-         vergoeding_per_dag * aantal_dagen
-       + vergoeding_per_dag * (coalesce(voorbereidingsdag_dagen, 0)
-                             + coalesce(opruimdag_dagen, 0)
-                             + coalesce(opleidingsdag_dagen, 0)
-                             + coalesce(evaluatiemoment_dagen, 0))
-       + kilometers * 0.4761, 2)
+   SET km_tarief = 0.4761
  WHERE km_tarief   = 0.4449
    AND ondertekend = false
    AND coalesce(betaald, false) = false;

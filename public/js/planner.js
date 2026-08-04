@@ -10,9 +10,9 @@
  * @module planner
  */
 
-import { supabase } from './supabase.js?v=1785845328909';
-import { toonToast, formateerDatum, datumNaarNL, dagNaam, lokaleISO, ontsnap, drukHTML, toonKampStatus, isAfgelopenKamp } from './utils.js?v=1785845328909';
-import { maakNotificatie } from './auth.js?v=1785845328909';
+import { supabase } from './supabase.js?v=1785845496472';
+import { toonToast, formateerDatum, datumNaarNL, dagNaam, lokaleISO, ontsnap, drukHTML, toonKampStatus, isAfgelopenKamp } from './utils.js?v=1785845496472';
+import { maakNotificatie } from './auth.js?v=1785845496472';
 
 // ── Alle toekomstige kampen met beschikbaarheidsstatus ──────────────
 
@@ -148,7 +148,7 @@ export async function aanvaardKoppeling(koppelingID, lesgever, kampNaam) {
     // Automatisch contract aanmaken bij bevestigd
     if (koppeling) {
       try {
-        const { genereerContractAutomatisch } = await import('./contracten.js?v=1785845328909');
+        const { genereerContractAutomatisch } = await import('./contracten.js?v=1785845496472');
         await genereerContractAutomatisch(koppeling.lesgever_id, koppeling.kamp_id);
       } catch (e) {
         console.warn('[planner] Auto-contract aanmaken mislukt:', e?.message);

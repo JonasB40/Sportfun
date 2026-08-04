@@ -10,8 +10,8 @@
  * @module financieel
  */
 
-import { supabase } from './supabase.js?v=1785845328909';
-import { toonToast } from './utils.js?v=1785845328909';
+import { supabase } from './supabase.js?v=1785845496472';
+import { toonToast } from './utils.js?v=1785845496472';
 
 // ── Constanten (synced met financiele_limieten tabel) ─────────────────
 //

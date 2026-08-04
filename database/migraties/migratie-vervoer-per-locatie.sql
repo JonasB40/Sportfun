@@ -1,3 +1,4 @@
+-- UITGEVOERD op 2026-08-04.
 -- ============================================================
 -- Migratie: vervoermiddel per locatie + locatielijst voor lesgevers
 -- ============================================================

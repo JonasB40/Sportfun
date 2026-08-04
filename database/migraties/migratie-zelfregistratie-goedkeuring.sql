@@ -1,3 +1,4 @@
+-- UITGEVOERD op 2026-08-04.
 -- ============================================================
 -- Migratie: zelfregistratie met goedkeuring door een beheerder
 -- ============================================================
@@ -246,3 +247,15 @@ ALTER POLICY "Kampen: lesgever eigen zien"
 --   SELECT has_function_privilege('anon',          'public.verzilver_uitnodiging(text)', 'EXECUTE'),
 --          has_function_privilege('public',        'public.verzilver_uitnodiging(text)', 'EXECUTE'),
 --          has_function_privilege('authenticated', 'public.verzilver_uitnodiging(text)', 'EXECUTE');
+
+
+-- ── NAGEKOMEN: motivatie bij een aanvraag ───────────────────────
+--
+-- Apart toegepast op 2026-08-04, hier bijgevoegd zodat dit bestand de
+-- volledige wijziging beschrijft. Wie zich zelf aanmeldt kan een korte
+-- toelichting meegeven; die helpt de beheerder bij het beoordelen.
+
+ALTER TABLE profielen ADD COLUMN IF NOT EXISTS motivatie text;
+
+COMMENT ON COLUMN profielen.motivatie IS
+  'Vrije toelichting die iemand meegeeft bij een zelfregistratie-aanvraag. Helpt de beheerder bij het beoordelen.';

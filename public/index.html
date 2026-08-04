@@ -132,9 +132,12 @@
       </button>
     </div>
 
-    <!-- Info: geen zelfregistratie -->
-    <p id="geen-account-info" style="text-align:center;font-size:0.75rem;color:var(--kleur-grijs);margin-top:24px">
-      Nog geen account? Vraag een uitnodiging aan bij jouw coördinator.
+    <!-- Blijft als anker voor toonHerstelScherm(), dat dit element
+         verbergt bij een wachtwoordherstel. De oude tekst ("vraag een
+         uitnodiging aan") is vervallen: aanmelden kan nu zelf, via het
+         blok hierboven. -->
+    <p id="geen-account-info" style="text-align:center;font-size:0.75rem;color:var(--kleur-grijs);margin-top:20px">
+      Uitgenodigd door een coördinator? Gebruik de link uit je uitnodigingsmail.
     </p>
   </div>
 
@@ -148,9 +151,9 @@
   <script>window.__hashBijLaden = window.location.hash || '';</script>
 
   <script type="module">
-    import { supabase } from './js/supabase.js?v=1785845328909';
-    import { login, stuurWachtwoordReset, haalRolOp, stuurDoorOpRol } from './js/auth.js?v=1785845328909';
-    import { toonToast } from './js/utils.js?v=1785845328909';
+    import { supabase } from './js/supabase.js?v=1785845496472';
+    import { login, stuurWachtwoordReset, haalRolOp, stuurDoorOpRol } from './js/auth.js?v=1785845496472';
+    import { toonToast } from './js/utils.js?v=1785845496472';
 
     // ── Herstel-link herkennen ──────────────────────────────────────
     // Supabase zet het token in de fragment-URL (#access_token=...&type=recovery).

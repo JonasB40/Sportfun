@@ -1,3 +1,4 @@
+-- UITGEVOERD op 2026-08-04.
 -- ============================================================
 -- Migratie: lesgevers mogen opengezette kampen zien, ook zonder koppeling
 -- ============================================================
