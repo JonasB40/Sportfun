@@ -248,6 +248,10 @@
                   <div class="profiel-veld-label">Rekeningnummer (IBAN)</div>
                   <div id="pv-iban" class="iban-display">—</div>
                 </div>
+                <div class="profiel-veld">
+                  <div class="profiel-veld-label">Hobby's / Sporten</div>
+                  <div id="pv-hobby">—</div>
+                </div>
               </div>
             </div>
 
@@ -283,6 +287,11 @@
                        style="font-family:monospace;letter-spacing:1px">
                 <div class="hulptekst">Belgisch IBAN: BE + 14 cijfers (bv. BE68 5390 0754 7034)</div>
                 <div class="fout-tekst verborgen" id="iban-fout"></div>
+              </div>
+              <div class="formulier-groep">
+                <label for="hobby">Hobby's / Sporten</label>
+                <input type="text" id="hobby" placeholder="bv. Badminton, koken, fotografie" maxlength="200">
+                <div class="hulptekst">Zichtbaar voor beheerders — handig om je te koppelen aan een passend kamp.</div>
               </div>
               <div class="flex-gap mt-8">
                 <button type="submit" class="knop knop-accent">Opslaan</button>
@@ -570,13 +579,13 @@
 <div id="toast-container"></div>
 
 <script type="module">
-  import { supabase } from './js/supabase.js?v=1785830511776';
-  import { checkSessie, haalProfielOp, vulNavigatieIn, rolLabel, initialiseerNotificatieBel } from './js/auth.js?v=1785830511776';
-  import { haalContractenOp, renderContractItem, renderContractModal, onderteken, openContractAfdrukken } from './js/contracten.js?v=1785830511776';
+  import { supabase } from './js/supabase.js?v=1785830659491';
+  import { checkSessie, haalProfielOp, vulNavigatieIn, rolLabel, initialiseerNotificatieBel } from './js/auth.js?v=1785830659491';
+  import { haalContractenOp, renderContractItem, renderContractModal, onderteken, openContractAfdrukken } from './js/contracten.js?v=1785830659491';
   import {
     haalJaarTotaalLesgeverOp, haalLimietenOp, formaatBedrag, contractStatusPil, HUIDIG_JAAR
-  } from './js/financieel.js?v=1785830511776';
-  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, datumNaarNL, toonToast, isAfgelopenKamp } from './js/utils.js?v=1785830511776';
+  } from './js/financieel.js?v=1785830659491';
+  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, datumNaarNL, toonToast, isAfgelopenKamp } from './js/utils.js?v=1785830659491';
 
   let huidigProfiel = null;
 
@@ -615,6 +624,7 @@
       p.geboortedatum ? datumNaarNL(p.geboortedatum) : '—';
     document.getElementById('pv-iban').textContent =
       p.rekeningnummer ? formateerIBAN(p.rekeningnummer) : '—';
+    document.getElementById('pv-hobby').textContent = p.hobby_sporten ?? '—';
   }
 
   // ── Profiel bewerken ───────────────────────────────────────────
@@ -629,6 +639,7 @@
     document.getElementById('adres').value   = huidigProfiel.adres ?? '';
     document.getElementById('geboorte').value = huidigProfiel.geboortedatum ?? '';
     document.getElementById('iban').value    = huidigProfiel.rekeningnummer ?? '';
+    document.getElementById('hobby').value   = huidigProfiel.hobby_sporten ?? '';
   });
 
   document.getElementById('annuleer-bewerken').addEventListener('click', sluitBewerkModus);
@@ -665,6 +676,7 @@
       adres:           document.getElementById('adres').value.trim() || null,
       geboortedatum:   document.getElementById('geboorte').value || null,
       rekeningnummer:  ibanRauw || null,
+      hobby_sporten:   document.getElementById('hobby').value.trim() || null,
     };
 
     if (!updates.voornaam || !updates.achternaam) {
