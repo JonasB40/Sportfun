@@ -8,10 +8,10 @@
  * @module dashboard
  */
 
-import { supabase } from './supabase.js?v=1785841132539';
-import { toonToast, datumNaarNL, ontsnap, lokaleISO, genereerICalBestand, downloadBestand } from './utils.js?v=1785841132539';
+import { supabase } from './supabase.js?v=1785841387218';
+import { toonToast, datumNaarNL, ontsnap, lokaleISO, genereerICalBestand, downloadBestand } from './utils.js?v=1785841387218';
 
-const V = '?v=1785841132539';
+const V = '?v=1785841387218';
 
 // ── Publieke initialisatie ────────────────────────────────────────────
 

@@ -7,14 +7,14 @@
  * @module contracten
  */
 
-import { supabase } from './supabase.js?v=1785841132539';
-import { toonToast, datumNaarNL, ontsnap, lokaleISO, formateerIBAN, drukHTML, isAfgelopenKamp } from './utils.js?v=1785841132539';
-import { maakNotificatie } from './auth.js?v=1785841132539';
+import { supabase } from './supabase.js?v=1785841387218';
+import { toonToast, datumNaarNL, ontsnap, lokaleISO, formateerIBAN, drukHTML, isAfgelopenKamp } from './utils.js?v=1785841387218';
+import { maakNotificatie } from './auth.js?v=1785841387218';
 import {
   haalLimietenOp, haalStandaardVergoedingOp,
   berekenGewerkteDagen, berekenContractTotaal, formaatBedrag,
   haalJaarTotaalLesgeverOp, logContractActie, KM_TARIEF_2026
-} from './financieel.js?v=1785841132539';
+} from './financieel.js?v=1785841387218';
 
 // ── Automatische contractgeneratie bij koppeling ────────────────────
 
@@ -77,10 +77,25 @@ export async function genereerContractAutomatisch(lesgeverID, kampID) {
     // 4. Bepaal dagvergoeding op basis van rol (default 0 als rol onbekend)
     const dagvergoeding = Number(standaarden?.[lesgever?.rol] ?? limieten?.max_per_dag ?? 0);
 
-    // 5. Bepaal kilometers op basis van profiel (km_per_locatie of 0)
+    // 5. Kilometers en tarief uit het profiel van de lesgever.
+    //
+    // De lesgever geeft per locatie zelf zijn enkele-reisafstand door en of
+    // hij met de fiets of de auto komt. Dat vult het contract automatisch,
+    // zodat de beheerder het niet per contract hoeft in te vullen.
+    //
+    // Staat er niets, dan blijft het 0 km en valt het km-blok weg uit het
+    // contract; de beheerder kan het dan nog altijd handmatig aanvullen.
     const kmMap = lesgever?.kilometers_per_locatie ?? {};
     const km    = Number(kmMap[kamp.locatie] ?? 0) || 0;
     const totaleKM = km * 2 * gewerkteDagen.length;
+
+    // Fiets kent een eigen, lager tarief. Zonder opgave geldt auto -- dat is
+    // het tarief dat ook uit financiele_limieten komt.
+    const vervoerMap = lesgever?.vervoer_per_locatie ?? {};
+    const komtMetFiets = vervoerMap[kamp.locatie] === 'fiets';
+    const kmTarief = komtMetFiets
+      ? FIETS_KM_TARIEF
+      : Number(limieten?.km_tarief ?? AUTO_KM_TARIEF);
 
     // 6. Genereer contracttekst (mag niet falen — fallback naar minimale tekst)
     let inhoud;
@@ -90,7 +105,7 @@ export async function genereerContractAutomatisch(lesgeverID, kampID) {
         aantal_dagen:       gewerkteDagen.length,
         gewerkte_dagen:     gewerkteDagen,
         kilometers:         totaleKM,
-        km_tarief:          Number(limieten?.km_tarief ?? AUTO_KM_TARIEF),
+        km_tarief:          kmTarief,
       });
     } catch (e) {
       console.warn('[contracten] Contracttekst-fout, gebruik fallback:', e?.message);
@@ -129,7 +144,7 @@ export async function genereerContractAutomatisch(lesgeverID, kampID) {
         aantal_dagen:       gewerkteDagen.length,
         gewerkte_dagen:     gewerkteDagen,
         kilometers:         totaleKM,
-        km_tarief:          Number(limieten?.km_tarief ?? AUTO_KM_TARIEF),
+        km_tarief:          kmTarief,
         opmerking,
       })
       .select()
