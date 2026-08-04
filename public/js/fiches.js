@@ -7,8 +7,8 @@
  * @module fiches
  */
 
-import { supabase } from './supabase.js?v=1785845955324';
-import { toonToast, ontsnap, drukHTML } from './utils.js?v=1785845955324';
+import { supabase } from './supabase.js?v=1785846208177';
+import { toonToast, ontsnap, drukHTML } from './utils.js?v=1785846208177';
 
 // ── Fiches ophalen ──────────────────────────────────────────────────
 

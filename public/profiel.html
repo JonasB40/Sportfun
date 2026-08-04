@@ -600,13 +600,14 @@
 <div id="toast-container"></div>
 
 <script type="module">
-  import { supabase } from './js/supabase.js?v=1785845955324';
-  import { checkSessie, haalProfielOp, vulNavigatieIn, rolLabel, initialiseerNotificatieBel } from './js/auth.js?v=1785845955324';
-  import { haalContractenOp, renderContractItem, renderContractModal, onderteken, openContractAfdrukken } from './js/contracten.js?v=1785845955324';
+  import { supabase } from './js/supabase.js?v=1785846208177';
+  import { checkSessie, haalProfielOp, vulNavigatieIn, rolLabel, initialiseerNotificatieBel } from './js/auth.js?v=1785846208177';
+  import { haalContractenOp, renderContractItem, renderContractModal, onderteken, openContractAfdrukken } from './js/contracten.js?v=1785846208177';
+  import { KM_TARIEF_2026 as KM_TARIEF } from './js/financieel.js?v=1785846208177';
   import {
     haalJaarTotaalLesgeverOp, haalLimietenOp, formaatBedrag, contractStatusPil, HUIDIG_JAAR
-  } from './js/financieel.js?v=1785845955324';
-  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, datumNaarNL, toonToast, isAfgelopenKamp, ontsnap } from './js/utils.js?v=1785845955324';
+  } from './js/financieel.js?v=1785846208177';
+  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, datumNaarNL, toonToast, isAfgelopenKamp, ontsnap } from './js/utils.js?v=1785846208177';
 
   let huidigProfiel = null;
 
@@ -1156,36 +1157,92 @@
       return;
     }
 
-    lijst.innerHTML = koppelingen.map(k => {
-      const kamp    = k.kampen;
-      const vervoer = k.vervoer === 'fiets' ? 'fiets' : 'auto';
-      const km      = k.kilometers ?? '';
-      const periode = kamp.startdatum
-        ? datumNaarNL(kamp.startdatum) + (kamp.einddatum && kamp.einddatum !== kamp.startdatum
-            ? ' – ' + datumNaarNL(kamp.einddatum) : '')
-        : '';
+    // Groepeer per locatie: staan er drie kampen in Waasmunster, dan vul
+    // je de afstand daarheen één keer in. Onder elke locatie staat wel
+    // welke kampen het betreft, zodat duidelijk blijft waarvoor het geldt.
+    //
+    // Opslaan gebeurt nog altijd per kamp. Zo kan een afwijkende afstand
+    // later nog per kamp, zonder dat dit scherm daarvoor moet wijzigen.
+    const perLocatie = new Map();
+    for (const k of koppelingen) {
+      const loc = (k.kampen.locatie ?? '').trim() || 'Onbekende locatie';
+      if (!perLocatie.has(loc)) perLocatie.set(loc, []);
+      perLocatie.get(loc).push(k);
+    }
+
+    lijst.innerHTML = [...perLocatie.entries()].map(([locatie, groep]) => {
+      // Toon de eerste ingevulde waarde uit de groep. Staat er niets, dan
+      // blijft het leeg -- niet 0, want dat zou "woont er vlak naast"
+      // betekenen.
+      const metWaarde = groep.find(k => k.kilometers != null);
+      const km        = metWaarde?.kilometers ?? '';
+      const vervoer   = (metWaarde?.vervoer === 'fiets') ? 'fiets' : 'auto';
+      const ids       = groep.map(k => k.id).join(',');
+
+      const kampen = groep.map(k => {
+        const periode = k.kampen.startdatum
+          ? datumNaarNL(k.kampen.startdatum) + (k.kampen.einddatum && k.kampen.einddatum !== k.kampen.startdatum
+              ? ' – ' + datumNaarNL(k.kampen.einddatum) : '')
+          : '';
+        return `<li style="margin:2px 0">${ontsnap(k.kampen.naam ?? '')}
+          <span class="kleur-grijs">${periode ? '· ' + periode : ''}${
+            k.status === 'gevraagd' ? ' · nog te bevestigen' : ''}</span></li>`;
+      }).join('');
+
       return `
-        <div class="profiel-veld" data-koppeling="${ontsnap(k.id)}">
-          <div class="vet" style="font-size:0.9rem">${ontsnap(kamp.naam ?? '')}</div>
-          <div class="font-klein kleur-grijs" style="margin-bottom:6px">
-            📍 ${ontsnap(kamp.locatie ?? '')}${periode ? ' · ' + periode : ''}
-            ${k.status === 'gevraagd' ? ' · <em>nog te bevestigen</em>' : ''}
-          </div>
+        <div class="profiel-veld" data-koppelingen="${ontsnap(ids)}">
+          <div class="vet" style="font-size:0.92rem">📍 ${ontsnap(locatie)}</div>
+          <ul class="font-klein kleur-grijs" style="margin:4px 0 8px;padding-left:18px">${kampen}</ul>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
             <input type="number" class="verplaatsing-km" value="${km}"
                    min="0" max="500" step="0.1" placeholder="0" style="width:110px"
-                   aria-label="Heenreis in kilometer voor ${ontsnap(kamp.naam ?? '')}">
+                   aria-label="Heenreis in kilometer naar ${ontsnap(locatie)}">
             <span class="font-klein kleur-grijs">km heen</span>
             <select class="verplaatsing-vervoer" style="width:auto"
-                    aria-label="Vervoermiddel voor ${ontsnap(kamp.naam ?? '')}">
+                    aria-label="Vervoermiddel naar ${ontsnap(locatie)}">
               <option value="auto"  ${vervoer === 'auto'  ? 'selected' : ''}>🚗 Auto</option>
               <option value="fiets" ${vervoer === 'fiets' ? 'selected' : ''}>🚲 Fiets</option>
             </select>
+            <span class="font-klein kleur-grijs">${
+              groep.length > 1 ? `geldt voor ${groep.length} kampen` : ''}</span>
           </div>
         </div>`;
     }).join('');
 
     document.getElementById('verplaatsing-acties').style.display = '';
+  }
+
+  /**
+   * Werk de kilometers van een bestaand, nog niet ondertekend contract bij.
+   *
+   * De afstand geldt per dag heen; het contract bewaart het totaal voor
+   * alle gewerkte dagen, dus heen en terug maal het aantal dagen. Dat is
+   * dezelfde rekenwijze als bij het automatisch aanmaken.
+   *
+   * @param {string} kampID
+   * @param {number|null} kmHeen - Enkele reis, of null als niet ingevuld.
+   * @param {string} vervoer - 'auto' of 'fiets'.
+   */
+  async function werkContractKilometersBij(kampID, kmHeen, vervoer) {
+    const { data: contract } = await supabase
+      .from('contracten')
+      .select('id, aantal_dagen, gewerkte_dagen, ondertekend, betaald')
+      .eq('lesgever_id', huidigProfiel.id)
+      .eq('kamp_id', kampID)
+      .maybeSingle();
+
+    if (!contract) return;                       // nog geen contract
+    if (contract.ondertekend || contract.betaald) return;  // niet meer aanraken
+
+    const dagen = contract.gewerkte_dagen?.length || contract.aantal_dagen || 0;
+    const totaal = kmHeen === null ? 0 : +(kmHeen * 2 * dagen).toFixed(1);
+    const tarief = vervoer === 'fiets' ? 0.37 : KM_TARIEF;
+
+    // totaal_bedrag is een gegenereerde kolom en wordt door de database
+    // zelf herrekend; die hier meegeven levert een fout op.
+    await supabase.from('contracten')
+      .update({ kilometers: totaal, km_tarief: tarief })
+      .eq('id', contract.id);
   }
 
   document.getElementById('verplaatsing-opslaan')?.addEventListener('click', async (e) => {
@@ -1197,7 +1254,7 @@
     status.textContent = '';
 
     try {
-      const rijen = [...document.querySelectorAll('#verplaatsing-lijst [data-koppeling]')];
+      const rijen = [...document.querySelectorAll('#verplaatsing-lijst [data-koppelingen]')];
       let bewaard = 0;
 
       for (const rij of rijen) {
@@ -1206,16 +1263,33 @@
         const km      = parseFloat(kmRuw);
 
         // Leeg laten betekent "niet ingevuld", niet "nul kilometer".
-        // Anders zou het contract een kilometervergoeding van 0 tonen
-        // alsof de lesgever naast de deur woont.
         const waarde = Number.isFinite(km) && km > 0 ? km : null;
+        const ids    = rij.dataset.koppelingen.split(',').filter(Boolean);
 
-        const { error } = await supabase
+        // Eén update voor alle kampen op deze locatie.
+        const { data: bijgewerkt, error } = await supabase
           .from('kamp_lesgevers')
           .update({ kilometers: waarde, vervoer: waarde === null ? null : vervoer })
-          .eq('id', rij.dataset.koppeling);
+          .in('id', ids)
+          .select('kamp_id');
         if (error) throw error;
-        if (waarde !== null) bewaard++;
+        if (waarde !== null) bewaard += ids.length;
+
+        // Bestaat er al een contract voor dit kamp, dan moet de afstand
+        // daar mee in. Zonder dit blijft een contract dat vóór het invullen
+        // is aangemaakt op 0 km staan -- het wordt enkel bij het koppelen
+        // berekend.
+        //
+        // Ondertekende of betaalde contracten blijven ongemoeid: die pas
+        // je niet stilzwijgend aan. De beheerder kan ze desgewenst
+        // handmatig bijstellen in het contractscherm.
+        for (const rij2 of (bijgewerkt ?? [])) {
+          try {
+            await werkContractKilometersBij(rij2.kamp_id, waarde, vervoer);
+          } catch (e) {
+            console.warn('[profiel] Contract bijwerken overgeslagen:', e?.message);
+          }
+        }
       }
 
       toonToast('Verplaatsing opgeslagen.', 'succes');
