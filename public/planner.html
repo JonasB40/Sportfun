@@ -482,6 +482,15 @@
     .schema-fiche-item-compact .schema-fiche-naam { font-size: 0.82rem; font-weight: 600; }
     .schema-fiche-item-compact .schema-fiche-meta { font-size: 0.70rem; color: var(--kleur-grijs); }
 
+    /* Aanklikbare lesfiche: opent het leesvenster met de volledige fiche.
+       Subtiel gehouden -- de planning staat vol met blokken, dus een zware
+       hover-stijl zou te druk worden. Bij afdrukken vervalt de aanwijzing. */
+    .schema-fiche-klikbaar { cursor: pointer; border-radius: 4px; transition: background 0.12s; }
+    .schema-fiche-klikbaar:hover { background: rgba(20, 136, 105, 0.10); }
+    .schema-fiche-klikbaar:hover .schema-fiche-naam,
+    .schema-fiche-klikbaar:hover .fiche-naam { text-decoration: underline; }
+    @media print { .schema-fiche-klikbaar { cursor: auto; background: none !important; } }
+
     /* Gekoppelde fiches in modal */
     .gekoppelde-fiches-lijst { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
     .gekoppelde-fiche-rij { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--kleur-zand); border-radius: 8px; }
@@ -1046,12 +1055,12 @@
 </div>
 
 <script type="module">
-  import { supabase } from './js/supabase.js?v=1785840805867';
-  import { checkSessie, haalProfielOp, vulNavigatieIn, initialiseerNotificatieBel, initialiseerContractBadge } from './js/auth.js?v=1785840805867';
+  import { supabase } from './js/supabase.js?v=1785840971213';
+  import { checkSessie, haalProfielOp, vulNavigatieIn, initialiseerNotificatieBel, initialiseerContractBadge } from './js/auth.js?v=1785840971213';
   import {
     haalAlleKampenOp, haalAlleGebruikersOp, haalKoppelingenOverzichtOp,
     archiveerVerloopenKampen
-  } from './js/admin.js?v=1785840805867';
+  } from './js/admin.js?v=1785840971213';
   import {
     genereerKampDagen,
     haalKampGroepenOp, slaKampGroepenOp,
@@ -1060,12 +1069,12 @@
     haalBevestigdeKoppelingenOp,
     aanvaardKoppeling, weigerKoppeling, annuleerKoppeling,
     haalUitnodigingenOp, haalKampTeamOp
-  } from './js/planner.js?v=1785840805867';
-  import { haalFichesOp, haalFicheOp, renderFicheDetail, haalMateriaaloVerzichtVoorKamp, genereerMateriaaloVerzichtHTML } from './js/fiches.js?v=1785840805867';
-  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, formateerDatum, datumNaarNL, dagNaam, lokaleISO, ontsnap, drukHTML, isAfgelopenKamp, toonKampStatus } from './js/utils.js?v=1785840805867';
+  } from './js/planner.js?v=1785840971213';
+  import { haalFichesOp, haalFicheOp, renderFicheDetail, haalMateriaaloVerzichtVoorKamp, genereerMateriaaloVerzichtHTML } from './js/fiches.js?v=1785840971213';
+  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, formateerDatum, datumNaarNL, dagNaam, lokaleISO, ontsnap, drukHTML, isAfgelopenKamp, toonKampStatus } from './js/utils.js?v=1785840971213';
   import {
     nieuweFilterState, filterKampen, splitsArchief, renderFilterBalk, haalKoppelingsMapOp
-  } from './js/kampfilter.js?v=1785840805867';
+  } from './js/kampfilter.js?v=1785840971213';
 
   // ── Globale state ────────────────────────────────────────────────
   let huidigProfiel = null;

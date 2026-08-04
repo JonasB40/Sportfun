@@ -10,9 +10,9 @@
  * @module planner
  */
 
-import { supabase } from './supabase.js?v=1785840805867';
-import { toonToast, formateerDatum, datumNaarNL, dagNaam, lokaleISO, ontsnap, drukHTML, toonKampStatus, isAfgelopenKamp } from './utils.js?v=1785840805867';
-import { maakNotificatie } from './auth.js?v=1785840805867';
+import { supabase } from './supabase.js?v=1785840971213';
+import { toonToast, formateerDatum, datumNaarNL, dagNaam, lokaleISO, ontsnap, drukHTML, toonKampStatus, isAfgelopenKamp } from './utils.js?v=1785840971213';
+import { maakNotificatie } from './auth.js?v=1785840971213';
 
 // ── Alle toekomstige kampen met beschikbaarheidsstatus ──────────────
 
@@ -148,7 +148,7 @@ export async function aanvaardKoppeling(koppelingID, lesgever, kampNaam) {
     // Automatisch contract aanmaken bij bevestigd
     if (koppeling) {
       try {
-        const { genereerContractAutomatisch } = await import('./contracten.js?v=1785840805867');
+        const { genereerContractAutomatisch } = await import('./contracten.js?v=1785840971213');
         await genereerContractAutomatisch(koppeling.lesgever_id, koppeling.kamp_id);
       } catch (e) {
         console.warn('[planner] Auto-contract aanmaken mislukt:', e?.message);
@@ -685,7 +685,9 @@ function renderDagKolom(datum, dagprogrammas, kampID = '', isBeheerder = false) 
 
   const fichesHTML = fiches.length > 0
     ? fiches.map(f => `
-        <div class="dag-fiche-item" data-fiche="${f.fiche_id ?? f.id}" style="position:relative">
+        <div class="dag-fiche-item schema-fiche-klikbaar" data-fiche="${f.fiche_id ?? f.id}" style="position:relative"
+             onclick="window._bekijkLesfiche('${f.fiche_id ?? f.id}')"
+             title="Klik om de lesfiche te bekijken">
           ${verwijderKnop(f)}
           <div class="fiche-naam">${ontsnap(f.naam)}</div>
           <div class="fiche-duur">
@@ -1161,13 +1163,20 @@ export function renderPlanningTimeline(kampID, datum, blokken, echteGroepen, isE
       if (fiches.length > 0) {
         const themaLabel = blok.label && blok.label !== 'activiteit'
           ? `<div class="schema-blok-thema">${ontsnap(blok.label)}</div>` : '';
+        // Klikbaar: opent de lesfiche in een leesvenster. Werkt voor zowel
+        // beheerder als lesgever, ook wanneer de planning niet bewerkbaar is
+        // -- een lesgever moet de fiche kunnen nalezen zonder te kunnen wijzigen.
         inhoud = `${themaLabel}<div class="schema-fiche-lijst">${fiches.map(f =>
-          `<div class="schema-fiche-item-compact">
+          `<div class="schema-fiche-item-compact schema-fiche-klikbaar"
+                onclick="event.stopPropagation();window._bekijkLesfiche('${f.id}')"
+                title="Klik om de lesfiche te bekijken">
             <span class="schema-fiche-naam">${ontsnap(f.naam)}</span>
             <span class="schema-fiche-meta">${f.duur_minuten ? f.duur_minuten + ' min' : ''}</span>
           </div>`).join('')}</div>`;
       } else if (fiche) {
-        inhoud = `<div class="schema-fiche-info">
+        inhoud = `<div class="schema-fiche-info schema-fiche-klikbaar"
+             onclick="event.stopPropagation();window._bekijkLesfiche('${fiche.id}')"
+             title="Klik om de lesfiche te bekijken">
              <span class="schema-fiche-naam">${ontsnap(fiche.naam)}</span>
              <span class="schema-fiche-meta">${ontsnap(fiche.categorie ?? '')}${fiche.duur_minuten ? ' · ' + fiche.duur_minuten + ' min' : ''}</span>
            </div>`;
