@@ -1055,12 +1055,12 @@
 </div>
 
 <script type="module">
-  import { supabase } from './js/supabase.js?v=1785840971213';
-  import { checkSessie, haalProfielOp, vulNavigatieIn, initialiseerNotificatieBel, initialiseerContractBadge } from './js/auth.js?v=1785840971213';
+  import { supabase } from './js/supabase.js?v=1785841132539';
+  import { checkSessie, haalProfielOp, vulNavigatieIn, initialiseerNotificatieBel, initialiseerContractBadge } from './js/auth.js?v=1785841132539';
   import {
     haalAlleKampenOp, haalAlleGebruikersOp, haalKoppelingenOverzichtOp,
     archiveerVerloopenKampen
-  } from './js/admin.js?v=1785840971213';
+  } from './js/admin.js?v=1785841132539';
   import {
     genereerKampDagen,
     haalKampGroepenOp, slaKampGroepenOp,
@@ -1069,12 +1069,12 @@
     haalBevestigdeKoppelingenOp,
     aanvaardKoppeling, weigerKoppeling, annuleerKoppeling,
     haalUitnodigingenOp, haalKampTeamOp
-  } from './js/planner.js?v=1785840971213';
-  import { haalFichesOp, haalFicheOp, renderFicheDetail, haalMateriaaloVerzichtVoorKamp, genereerMateriaaloVerzichtHTML } from './js/fiches.js?v=1785840971213';
-  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, formateerDatum, datumNaarNL, dagNaam, lokaleISO, ontsnap, drukHTML, isAfgelopenKamp, toonKampStatus } from './js/utils.js?v=1785840971213';
+  } from './js/planner.js?v=1785841132539';
+  import { haalFichesOp, haalFicheOp, renderFicheDetail, haalMateriaaloVerzichtVoorKamp, genereerMateriaaloVerzichtHTML } from './js/fiches.js?v=1785841132539';
+  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, formateerDatum, datumNaarNL, dagNaam, lokaleISO, ontsnap, drukHTML, isAfgelopenKamp, toonKampStatus } from './js/utils.js?v=1785841132539';
   import {
     nieuweFilterState, filterKampen, splitsArchief, renderFilterBalk, haalKoppelingsMapOp
-  } from './js/kampfilter.js?v=1785840971213';
+  } from './js/kampfilter.js?v=1785841132539';
 
   // ── Globale state ────────────────────────────────────────────────
   let huidigProfiel = null;
@@ -1665,12 +1665,17 @@
     container.innerHTML = `
       <div style="padding-top:14px">
         ${groepenSetupHTML}
-        <div class="modus-toggle-rij">
+        <div class="modus-toggle-rij geen-print">
           ${modusToggle}
           ${!isWeekModus ? `<div class="dag-tabs">${tabsHTML}</div>` : ''}
-          ${isEditeerbaar ? `<button class="knop knop-klein knop-omtrek" onclick="window._stelGroepenIn('${kampID}')" style="margin-left:auto;flex-shrink:0">⚙️ Groepen</button>` : ''}
+          <button class="knop knop-klein knop-omtrek" style="margin-left:auto;flex-shrink:0"
+                  onclick="window._drukPlanningAf('${kampID}','${containerId}')"
+                  title="${isWeekModus ? 'Weekweergave afdrukken (liggend)' : 'Dagweergave afdrukken (staand)'}">
+            🖨 Afdrukken
+          </button>
+          ${isEditeerbaar ? `<button class="knop knop-klein knop-omtrek" onclick="window._stelGroepenIn('${kampID}')" style="flex-shrink:0">⚙️ Groepen</button>` : ''}
         </div>
-        ${tijdlijnHTML}
+        <div class="planning-afdruk-bron">${tijdlijnHTML}</div>
         ${!isLesgeverView ? `
           <div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--kleur-lichtgrijs);display:flex;gap:8px;flex-wrap:wrap">
             <button class="knop knop-omtrek knop-klein"
@@ -1680,6 +1685,71 @@
           </div>` : ''}
       </div>`;
   }
+
+  /**
+   * Druk de planning af zoals ze nu op het scherm staat.
+   *
+   * De oriëntatie volgt de weergave: dagweergave is smal en hoog en gaat
+   * staand, weekweergave zet vijf dagen naast elkaar en gaat liggend.
+   * Zou je een week staand afdrukken, dan vallen de laatste dagen weg.
+   *
+   * De opmaak komt uit de pagina zelf -- zowel de gekoppelde stylesheets
+   * als de <style>-blokken in deze pagina worden meegenomen. Zo blijft de
+   * afdruk vanzelf gelijklopen met het scherm; een tweede kopie van al die
+   * planning-CSS zou onvermijdelijk uiteenlopen.
+   */
+  window._drukPlanningAf = (kampID, containerId) => {
+    const container = document.getElementById(containerId);
+    const bron = container?.querySelector('.planning-afdruk-bron');
+    if (!bron) { toonToast('Niets om af te drukken.', 'fout'); return; }
+
+    const state      = kampState.get(kampID);
+    const isWeek     = state?.modus === 'week';
+    const kamp       = alleKampen.find(k => k.id === kampID) ?? {};
+    const kampNaam   = kamp.naam ?? 'Kampplanning';
+    const datum      = state?.huidigDatum ?? lokaleISO(new Date());
+
+    const ondertitel = isWeek
+      ? `${datumNaarNL(kamp.startdatum)} — ${datumNaarNL(kamp.einddatum)}`
+      : datumNaarNL(datum);
+
+    // Stylesheets en pagina-eigen stijlen overnemen.
+    const links = [...document.querySelectorAll('link[rel="stylesheet"]')]
+      .map(l => `<link rel="stylesheet" href="${ontsnap(l.getAttribute('href'))}">`).join('');
+    const stijlen = [...document.querySelectorAll('style')]
+      .map(s => s.textContent).join('\n');
+
+    drukHTML(`<!DOCTYPE html><html lang="nl"><head>
+      <meta charset="UTF-8">
+      <title>${ontsnap(kampNaam)} — ${ontsnap(ondertitel)}</title>
+      ${links}
+      <style>${stijlen}</style>
+      <style>
+        @page { size: A4 ${isWeek ? 'landscape' : 'portrait'}; margin: 10mm; }
+        body { background: #fff; padding: 0; margin: 0; }
+
+        /* Alles wat enkel op het scherm zin heeft, valt weg. */
+        .geen-print, .schema-knop, .dagfiche-verwijder-knop,
+        .dag-fiche-toevoegen-knop, .modus-toggle-rij, button { display: none !important; }
+
+        .afdruk-kop {
+          margin-bottom: 10px; padding-bottom: 6px;
+          border-bottom: 2px solid #148869;
+        }
+        .afdruk-kop h1 { font-size: 15pt; margin: 0; color: #194338; }
+        .afdruk-kop .sub { font-size: 10pt; color: #6B7280; margin-top: 2px; }
+
+        /* Blokken niet over een paginagrens laten breken. */
+        .schema-blok, .schema-rij, .week-dag-kolom { break-inside: avoid; }
+      </style>
+    </head><body>
+      <div class="afdruk-kop">
+        <h1>${ontsnap(kampNaam)}</h1>
+        <div class="sub">${ontsnap(ondertitel)} · ${isWeek ? 'weekweergave' : 'dagweergave'}</div>
+      </div>
+      ${bron.innerHTML}
+    </body></html>`);
+  };
 
   /** Wissel tussen dag- en week-modus voor een kamp. */
   window._wisselModus = async (kampID, modus, containerId, isEditeerbaar, isLesgeverView) => {
