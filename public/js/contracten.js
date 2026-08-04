@@ -7,14 +7,14 @@
  * @module contracten
  */
 
-import { supabase } from './supabase.js?v=1785841387218';
-import { toonToast, datumNaarNL, ontsnap, lokaleISO, formateerIBAN, drukHTML, isAfgelopenKamp } from './utils.js?v=1785841387218';
-import { maakNotificatie } from './auth.js?v=1785841387218';
+import { supabase } from './supabase.js?v=1785843895250';
+import { toonToast, datumNaarNL, ontsnap, lokaleISO, formateerIBAN, drukHTML, isAfgelopenKamp } from './utils.js?v=1785843895250';
+import { maakNotificatie } from './auth.js?v=1785843895250';
 import {
   haalLimietenOp, haalStandaardVergoedingOp,
   berekenGewerkteDagen, berekenContractTotaal, formaatBedrag,
   haalJaarTotaalLesgeverOp, logContractActie, KM_TARIEF_2026
-} from './financieel.js?v=1785841387218';
+} from './financieel.js?v=1785843895250';
 
 // ── Automatische contractgeneratie bij koppeling ────────────────────
 
@@ -181,7 +181,7 @@ export async function haalContractenOp(lesgeverID) {
       .from('contracten')
       .select(`
         *,
-        kampen (id, naam, locatie, startdatum, einddatum, leeftijdsgroep, status)
+        kampen (id, naam, locatie, adres, startdatum, einddatum, leeftijdsgroep, status)
       `)
       .eq('lesgever_id', lesgeverID)
       .order('gegenereerd_op', { ascending: false });

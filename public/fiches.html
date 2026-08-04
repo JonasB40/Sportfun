@@ -126,13 +126,9 @@
           </svg>
           <input type="search" id="zoek-invoer" placeholder="Zoeken op naam of sleutelwoord…">
         </div>
+        <!-- Opties worden gevuld vanuit activiteit_themas, zie vulThemaFilter() -->
         <select class="filter-select" id="filter-thema">
           <option value="">Alle thema's</option>
-          <option value="waterspelen">💧 Waterspelen</option>
-          <option value="balspelen">⚽ Balspelen</option>
-          <option value="tikspellen">🏃 Tikspellen</option>
-          <option value="estafettes">🏁 Estafettes</option>
-          <option value="rustig_concentratie">🧩 Rustig / Concentratie</option>
         </select>
         <select class="filter-select" id="filter-categorie">
           <option value="">Alle rollen</option>
@@ -227,17 +223,18 @@
 <div id="toast-container"></div>
 
 <script type="module">
-  import { supabase } from './js/supabase.js?v=1785841387218';
-  import { checkSessie, haalProfielOp, vulNavigatieIn, initialiseerNotificatieBel, initialiseerContractBadge } from './js/auth.js?v=1785841387218';
+  import { supabase } from './js/supabase.js?v=1785843895250';
+  import { checkSessie, haalProfielOp, vulNavigatieIn, initialiseerNotificatieBel, initialiseerContractBadge } from './js/auth.js?v=1785843895250';
   import {
     haalFichesOp, haalFicheOp, filterFiches,
     renderFicheKaart, renderFicheDetail, drukFicheAf,
     slaFicheVoorstelOp, werkFicheStatusBij, werkFicheBij, verwijderFiche,
     bouwFicheFormulier, leesFormulierWaarden, vulFormulierMetFiche,
     initialiseerTagInvoer, laadMateriaalTags,
-    uploadFichesFoto, verwijderFichesFoto, renderFotosRaster
-  } from './js/fiches.js?v=1785841387218';
-  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast } from './js/utils.js?v=1785841387218';
+    uploadFichesFoto, verwijderFichesFoto, renderFotosRaster,
+    haalThemasOp, themaOpties
+  } from './js/fiches.js?v=1785843895250';
+  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast } from './js/utils.js?v=1785843895250';
 
   let huidigProfiel  = null;
   let alleFiches     = [];
@@ -245,6 +242,23 @@
   let isAdmin        = false;
   let actiefFicheTab = 'alle'; // 'alle' | 'voorstel'
   let bewerkFicheID  = null;   // ID van fiche die bewerkt wordt (null = nieuw)
+
+  /**
+   * Vul de themafilter met de beheerde lijst.
+   * De "Alle thema's"-optie blijft staan; daaronder komen de thema's.
+   */
+  function vulThemaFilter() {
+    const select = document.getElementById('filter-thema');
+    if (!select) return;
+    const huidig = select.value;
+    // themaOpties() begint met "Geen thema"; in een filter heet dat
+    // "Alle thema's", dus die eerste optie vervangen we.
+    select.innerHTML = themaOpties().replace(
+      /^<option value="">[^<]*<\/option>/,
+      '<option value="">Alle thema\'s</option>'
+    );
+    select.value = huidig;
+  }
 
   async function init() {
     const gebruiker = await checkSessie();
@@ -261,6 +275,11 @@
     initialiseerContractBadge(huidigProfiel.id);
     initialiseerHamburger();
     initialiseerModals();
+
+    // Thema's ophalen vóór het formulier: bouwFicheFormulier() en de
+    // filterlijst bouwen hun keuzes uit deze lijst op.
+    await haalThemasOp();
+    vulThemaFilter();
 
     // Bouw nieuw-fiche formulier
     document.getElementById('fiche-formulier-inhoud').innerHTML = bouwFicheFormulier();

@@ -404,6 +404,40 @@
         <button class="tab-knop actief" data-tab="kampen">Kampen</button>
         <button class="tab-knop" data-tab="lesgevers">Lesgevers</button>
         <button class="tab-knop" data-tab="contracten">📄 Contracten</button>
+        <button class="tab-knop" data-tab="instellingen">⚙️ Instellingen</button>
+      </div>
+
+      <!-- Tab 4: Instellingen -->
+      <div class="tab-inhoud" id="tab-instellingen">
+        <h2 class="sectie-titel">Thema's voor activiteiten</h2>
+        <p style="font-size:0.85rem;color:var(--kleur-grijs);margin-bottom:16px">
+          Deze thema's kan een lesgever kiezen bij het maken van een activiteitenfiche,
+          en er kan op gefilterd worden. Verwijder je een thema, dan behouden bestaande
+          fiches het — ze tonen dan enkel de technische naam.
+        </p>
+
+        <div class="kaart" style="margin-bottom:18px">
+          <div class="formulier-rij">
+            <div class="formulier-groep">
+              <label for="thema-naam">Naam *</label>
+              <input type="text" id="thema-naam" placeholder="bv. Avontuur" maxlength="60">
+            </div>
+            <div class="formulier-groep">
+              <label for="thema-emoji">Emoji</label>
+              <input type="text" id="thema-emoji" placeholder="🧭" maxlength="4" style="width:90px">
+            </div>
+          </div>
+          <div class="flex-gap mt-8">
+            <button class="knop knop-accent" id="thema-toevoegen">+ Thema toevoegen</button>
+            <span class="font-klein kleur-grijs" id="thema-status"></span>
+          </div>
+        </div>
+
+        <div id="thema-lijst">
+          <div style="text-align:center;padding:24px;color:var(--kleur-grijs)">
+            <div class="laadindicator" style="margin:0 auto 8px"></div>Laden…
+          </div>
+        </div>
       </div>
 
       <!-- Tab 1: Kampen -->
@@ -1062,8 +1096,8 @@
 <div id="toast-container"></div>
 
 <script type="module">
-  import { supabase } from './js/supabase.js?v=1785841387218';
-  import { checkSessie, haalProfielOp, vulNavigatieIn, controleerToegang, initialiseerNotificatieBel, maakNotificatie } from './js/auth.js?v=1785841387218';
+  import { supabase } from './js/supabase.js?v=1785843895250';
+  import { checkSessie, haalProfielOp, vulNavigatieIn, controleerToegang, initialiseerNotificatieBel, maakNotificatie } from './js/auth.js?v=1785843895250';
   import {
     haalAlleKampenOp, slaKampOp, haalKampLesgeversOp,
     koppelLesgever, ontkoppelLesgever,
@@ -1073,20 +1107,20 @@
     genereerContractVoorLesgever, archiveerVerloopenKampen,
     haalBeschikbaarhedenMatrixOp,
     renderGebruikerRij, renderKampRij, kopieerKamp
-  } from './js/admin.js?v=1785841387218';
-  import { genereerKampDagen } from './js/planner.js?v=1785841387218';
+  } from './js/admin.js?v=1785843895250';
+  import { genereerKampDagen } from './js/planner.js?v=1785843895250';
   import {
     nieuweFilterState, filterKampen, splitsArchief, renderFilterBalk, haalKoppelingsMapOp
-  } from './js/kampfilter.js?v=1785841387218';
-  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, datumNaarNL, bevestig, kopieerNaarKlembord, lokaleISO, ontsnap, formateerIBAN, drukHTML, downloadBestand, isAfgelopenKamp } from './js/utils.js?v=1785841387218';
+  } from './js/kampfilter.js?v=1785843895250';
+  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, datumNaarNL, bevestig, kopieerNaarKlembord, lokaleISO, ontsnap, formateerIBAN, drukHTML, downloadBestand, isAfgelopenKamp } from './js/utils.js?v=1785843895250';
   import {
     haalOverzichtPerLesgeverOp, haalAlleContractenFinancieelOp,
     haalLimietenOp, valideerContract, berekenContractTotaal,
     haalJaarTotaalLesgeverOp, markeerBetaaldStatus,
     formaatBedrag, contractStatusPil, slaContractBijwerkenOp, logContractActie,
     berekenGewerkteDagen, HUIDIG_JAAR, MAX_PER_JAAR_2026
-  } from './js/financieel.js?v=1785841387218';
-  import { openContractAfdrukken, genereerContractTekst, genereerContractHTML } from './js/contracten.js?v=1785841387218';
+  } from './js/financieel.js?v=1785843895250';
+  import { openContractAfdrukken, genereerContractTekst, genereerContractHTML } from './js/contracten.js?v=1785843895250';
 
   let huidigProfiel      = null;
   let alleKampen         = [];

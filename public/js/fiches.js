@@ -7,8 +7,8 @@
  * @module fiches
  */
 
-import { supabase } from './supabase.js?v=1785841387218';
-import { toonToast, ontsnap, drukHTML } from './utils.js?v=1785841387218';
+import { supabase } from './supabase.js?v=1785843895250';
+import { toonToast, ontsnap, drukHTML } from './utils.js?v=1785843895250';
 
 // ── Fiches ophalen ──────────────────────────────────────────────────
 
@@ -468,14 +468,62 @@ export function categorieLabel(categorie) {
  * @returns {string}
  */
 export function themaLabel(thema) {
-  const labels = {
-    'waterspelen':         '💧 Waterspelen',
-    'balspelen':           '⚽ Balspelen',
-    'tikspellen':          '🏃 Tikspellen',
-    'estafettes':          '🏁 Estafettes',
-    'rustig_concentratie': '🧩 Rustig / Concentratie',
-  };
-  return labels[thema] ?? thema;
+  if (!thema) return '';
+  const t = themaCache?.find(x => x.sleutel === thema);
+  // Terugval op de ruwe sleutel: een fiche kan een thema hebben dat
+  // intussen uit de lijst verwijderd is. Beter de sleutel tonen dan niets.
+  if (!t) return thema;
+  return t.emoji ? `${t.emoji} ${t.naam}` : t.naam;
+}
+
+// ── Beheerbare thema's ───────────────────────────────────────────────
+//
+// De lijst stond eerder hardgecodeerd op drie plaatsen (hier, in
+// bouwFicheFormulier() en in de filter van fiches.html). Nu komt ze uit
+// activiteit_themas, zodat een beheerder er zelf kan bijzetten.
+//
+// De cache wordt één keer per paginabezoek gevuld. themaLabel() wordt
+// tijdens het renderen honderden keren aangeroepen en moet synchroon
+// blijven, vandaar een module-variabele in plaats van een await per keer.
+let themaCache = null;
+
+/**
+ * Laad de thema-lijst en vul de cache. Roep dit één keer aan vóór het
+ * eerste render van fiches.
+ *
+ * @param {boolean} [herlaad=false] - Forceer opnieuw ophalen.
+ * @returns {Promise<Array<{id,sleutel,naam,emoji,volgorde}>>}
+ */
+export async function haalThemasOp(herlaad = false) {
+  if (themaCache && !herlaad) return themaCache;
+  try {
+    const { data, error } = await supabase
+      .from('activiteit_themas')
+      .select('*')
+      .order('volgorde', { ascending: true });
+    if (error) throw error;
+    themaCache = data ?? [];
+  } catch (fout) {
+    // Zonder lijst blijft de app werken: labels vallen terug op de
+    // sleutel en de keuzelijst toont enkel "Geen thema".
+    console.error('[fiches] Thema\'s laden mislukt:', fout?.message);
+    themaCache = [];
+  }
+  return themaCache;
+}
+
+/** Geef de gecachte thema's terug (leeg tot haalThemasOp() gedraaid heeft). */
+export function themas() {
+  return themaCache ?? [];
+}
+
+/** Bouw <option>-regels voor een thema-keuzelijst. */
+export function themaOpties(geselecteerd = '') {
+  return ['<option value="">Geen thema</option>']
+    .concat(themas().map(t =>
+      `<option value="${ontsnap(t.sleutel)}"${t.sleutel === geselecteerd ? ' selected' : ''}>${
+        ontsnap(t.emoji ? `${t.emoji} ${t.naam}` : t.naam)}</option>`))
+    .join('');
 }
 
 /**
@@ -491,14 +539,7 @@ export function bouwFicheFormulier() {
       </div>
       <div class="formulier-groep">
         <label for="fiche-thema">Thema</label>
-        <select id="fiche-thema">
-          <option value="">Geen thema</option>
-          <option value="waterspelen">💧 Waterspelen</option>
-          <option value="balspelen">⚽ Balspelen</option>
-          <option value="tikspellen">🏃 Tikspellen</option>
-          <option value="estafettes">🏁 Estafettes</option>
-          <option value="rustig_concentratie">🧩 Rustig / Concentratie</option>
-        </select>
+        <select id="fiche-thema">${themaOpties()}</select>
       </div>
       <div class="formulier-groep">
         <label for="fiche-categorie">Categorie *</label>
