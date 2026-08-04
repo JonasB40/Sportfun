@@ -313,9 +313,9 @@
               <h2 class="kaart-titel">Verplaatsing</h2>
             </div>
             <p style="font-size:0.85rem;color:var(--kleur-grijs);margin-bottom:14px">
-              Geef per locatie de afstand van thuis tot het kamp (enkele reis) en
-              hoe je er komt. Dit wordt automatisch in je vrijwilligerscontract
-              verwerkt — heen en terug, voor elke dag die je werkt.
+              Geef per kamp op hoeveel kilometer de heenreis is en hoe je er
+              komt. Dit wordt in je vrijwilligerscontract verwerkt — heen en
+              terug, voor elke dag die je werkt.
             </p>
             <div id="verplaatsing-lijst">
               <div style="text-align:center;padding:20px;color:var(--kleur-grijs)">
@@ -600,13 +600,13 @@
 <div id="toast-container"></div>
 
 <script type="module">
-  import { supabase } from './js/supabase.js?v=1785845496472';
-  import { checkSessie, haalProfielOp, vulNavigatieIn, rolLabel, initialiseerNotificatieBel } from './js/auth.js?v=1785845496472';
-  import { haalContractenOp, renderContractItem, renderContractModal, onderteken, openContractAfdrukken } from './js/contracten.js?v=1785845496472';
+  import { supabase } from './js/supabase.js?v=1785845955324';
+  import { checkSessie, haalProfielOp, vulNavigatieIn, rolLabel, initialiseerNotificatieBel } from './js/auth.js?v=1785845955324';
+  import { haalContractenOp, renderContractItem, renderContractModal, onderteken, openContractAfdrukken } from './js/contracten.js?v=1785845955324';
   import {
     haalJaarTotaalLesgeverOp, haalLimietenOp, formaatBedrag, contractStatusPil, HUIDIG_JAAR
-  } from './js/financieel.js?v=1785845496472';
-  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, datumNaarNL, toonToast, isAfgelopenKamp } from './js/utils.js?v=1785845496472';
+  } from './js/financieel.js?v=1785845955324';
+  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, datumNaarNL, toonToast, isAfgelopenKamp, ontsnap } from './js/utils.js?v=1785845955324';
 
   let huidigProfiel = null;
 
@@ -1117,56 +1117,67 @@
       });
     };
   }
-
-  // ── Verplaatsing per locatie ───────────────────────────────────
+  // ── Verplaatsing per kamp ──────────────────────────────────────
   //
-  // De lesgever geeft hier zelf zijn afstand en vervoermiddel per
-  // kamplocatie op. genereerContractAutomatisch() leest dit uit en vult
-  // het contract in: afstand x 2 (heen en terug) x aantal gewerkte dagen,
-  // tegen het fiets- of autotarief. Zo hoeft de beheerder dat niet meer
-  // per contract handmatig in te vullen.
+  // De lesgever geeft per kamp zelf de heenreis in kilometer op en of hij
+  // met de auto of de fiets komt. genereerContractAutomatisch() leest dat
+  // uit kamp_lesgevers en zet het in het contract: heen en terug, voor
+  // elke dag die hij werkt, tegen het bijhorende tarief.
+  //
+  // Per kamp en niet per locatie: twee kampen op dezelfde locatie kunnen
+  // een andere reis betekenen, en de lesgever ziet nu waarvoor hij het
+  // invult in plaats van een kale plaatsnaam.
 
   async function laadVerplaatsing() {
     const lijst = document.getElementById('verplaatsing-lijst');
     if (!lijst) return;
 
-    // De locaties komen uit een databasefunctie in plaats van rechtstreeks
-    // uit kampen: de RLS-policy laat een lesgever enkel kampen zien waaraan
-    // hij gekoppeld is, dus een gewone query zou een onvolledige lijst geven.
-    let locaties = [];
+    let koppelingen = [];
     try {
-      const { data, error } = await supabase.rpc('kamp_locaties');
+      const { data, error } = await supabase
+        .from('kamp_lesgevers')
+        .select('id, kilometers, vervoer, status, kampen(id, naam, locatie, startdatum, einddatum)')
+        .eq('lesgever_id', huidigProfiel.id)
+        .in('status', ['gevraagd', 'bevestigd']);
       if (error) throw error;
-      locaties = (data ?? []).map(r => (typeof r === 'string' ? r : r.kamp_locaties)).filter(Boolean);
+      koppelingen = (data ?? []).filter(k => k.kampen && !isAfgelopenKamp(k.kampen));
+      koppelingen.sort((a, b) => (a.kampen.startdatum ?? '').localeCompare(b.kampen.startdatum ?? ''));
     } catch (fout) {
-      console.error('[profiel] Locaties laden mislukt:', fout?.message);
+      console.error('[profiel] Kampen laden mislukt:', fout?.message);
+      lijst.innerHTML = '<p class="font-klein kleur-grijs">Kon je kampen niet laden.</p>';
+      return;
+    }
+
+    if (koppelingen.length === 0) {
       lijst.innerHTML = `<p class="font-klein kleur-grijs">
-        Kon de locaties niet laden. Is de migratie 'vervoer-per-locatie' al uitgevoerd?</p>`;
+        Je bent nog niet aan een komend kamp gekoppeld. Zodra dat gebeurt,
+        kun je hier je reisafstand invullen.</p>`;
+      document.getElementById('verplaatsing-acties').style.display = 'none';
       return;
     }
 
-    if (locaties.length === 0) {
-      lijst.innerHTML = '<p class="font-klein kleur-grijs">Er zijn nog geen kamplocaties bekend.</p>';
-      return;
-    }
-
-    const kmMap      = huidigProfiel?.kilometers_per_locatie ?? {};
-    const vervoerMap = huidigProfiel?.vervoer_per_locatie ?? {};
-
-    lijst.innerHTML = locaties.map(loc => {
-      const veilig  = loc.replace(/[^a-zA-Z0-9]/g, '_');
-      const km      = kmMap[loc] ?? '';
-      const vervoer = vervoerMap[loc] === 'fiets' ? 'fiets' : 'auto';
+    lijst.innerHTML = koppelingen.map(k => {
+      const kamp    = k.kampen;
+      const vervoer = k.vervoer === 'fiets' ? 'fiets' : 'auto';
+      const km      = k.kilometers ?? '';
+      const periode = kamp.startdatum
+        ? datumNaarNL(kamp.startdatum) + (kamp.einddatum && kamp.einddatum !== kamp.startdatum
+            ? ' – ' + datumNaarNL(kamp.einddatum) : '')
+        : '';
       return `
-        <div class="profiel-veld" data-locatie="${ontsnap(loc)}">
-          <div class="profiel-veld-label">${ontsnap(loc)}</div>
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px">
-            <input type="number" id="km-${veilig}" class="verplaatsing-km"
-                   value="${km}" min="0" max="500" step="0.1" placeholder="0"
-                   style="width:110px" aria-label="Afstand tot ${ontsnap(loc)} in kilometer">
-            <span class="font-klein kleur-grijs">km enkele reis</span>
-            <select id="vervoer-${veilig}" class="verplaatsing-vervoer" style="width:auto"
-                    aria-label="Vervoermiddel naar ${ontsnap(loc)}">
+        <div class="profiel-veld" data-koppeling="${ontsnap(k.id)}">
+          <div class="vet" style="font-size:0.9rem">${ontsnap(kamp.naam ?? '')}</div>
+          <div class="font-klein kleur-grijs" style="margin-bottom:6px">
+            📍 ${ontsnap(kamp.locatie ?? '')}${periode ? ' · ' + periode : ''}
+            ${k.status === 'gevraagd' ? ' · <em>nog te bevestigen</em>' : ''}
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <input type="number" class="verplaatsing-km" value="${km}"
+                   min="0" max="500" step="0.1" placeholder="0" style="width:110px"
+                   aria-label="Heenreis in kilometer voor ${ontsnap(kamp.naam ?? '')}">
+            <span class="font-klein kleur-grijs">km heen</span>
+            <select class="verplaatsing-vervoer" style="width:auto"
+                    aria-label="Vervoermiddel voor ${ontsnap(kamp.naam ?? '')}">
               <option value="auto"  ${vervoer === 'auto'  ? 'selected' : ''}>🚗 Auto</option>
               <option value="fiets" ${vervoer === 'fiets' ? 'selected' : ''}>🚲 Fiets</option>
             </select>
@@ -1186,32 +1197,29 @@
     status.textContent = '';
 
     try {
-      const kmMap = {}, vervoerMap = {};
-      for (const rij of document.querySelectorAll('#verplaatsing-lijst [data-locatie]')) {
-        const loc     = rij.dataset.locatie;
-        const kmVeld  = rij.querySelector('.verplaatsing-km');
-        const vervoer = rij.querySelector('.verplaatsing-vervoer')?.value;
-        const km      = parseFloat(kmVeld?.value);
+      const rijen = [...document.querySelectorAll('#verplaatsing-lijst [data-koppeling]')];
+      let bewaard = 0;
 
-        // Enkel locaties met een echte afstand bewaren. Een leeg veld
-        // betekent "niet van toepassing" en hoort niet als 0 in de map,
-        // anders lijkt het alsof de lesgever er vlak naast woont.
-        if (Number.isFinite(km) && km > 0) {
-          kmMap[loc] = km;
-          vervoerMap[loc] = vervoer === 'fiets' ? 'fiets' : 'auto';
-        }
+      for (const rij of rijen) {
+        const kmRuw   = rij.querySelector('.verplaatsing-km')?.value;
+        const vervoer = rij.querySelector('.verplaatsing-vervoer')?.value === 'fiets' ? 'fiets' : 'auto';
+        const km      = parseFloat(kmRuw);
+
+        // Leeg laten betekent "niet ingevuld", niet "nul kilometer".
+        // Anders zou het contract een kilometervergoeding van 0 tonen
+        // alsof de lesgever naast de deur woont.
+        const waarde = Number.isFinite(km) && km > 0 ? km : null;
+
+        const { error } = await supabase
+          .from('kamp_lesgevers')
+          .update({ kilometers: waarde, vervoer: waarde === null ? null : vervoer })
+          .eq('id', rij.dataset.koppeling);
+        if (error) throw error;
+        if (waarde !== null) bewaard++;
       }
 
-      const { error } = await supabase
-        .from('profielen')
-        .update({ kilometers_per_locatie: kmMap, vervoer_per_locatie: vervoerMap })
-        .eq('id', huidigProfiel.id);
-      if (error) throw error;
-
-      huidigProfiel.kilometers_per_locatie = kmMap;
-      huidigProfiel.vervoer_per_locatie    = vervoerMap;
       toonToast('Verplaatsing opgeslagen.', 'succes');
-      status.textContent = `${Object.keys(kmMap).length} locatie(s) bewaard.`;
+      status.textContent = `${bewaard} kamp(en) met een afstand bewaard.`;
     } catch (fout) {
       console.error('[profiel] Verplaatsing opslaan mislukt:', fout?.message);
       toonToast('Kon verplaatsing niet opslaan: ' + (fout?.message ?? ''), 'fout');
@@ -1220,6 +1228,7 @@
       knop.textContent = oudeTekst;
     }
   });
+
 
   // ── IBAN hulpfuncties ──────────────────────────────────────────
 

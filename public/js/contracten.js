@@ -7,14 +7,14 @@
  * @module contracten
  */
 
-import { supabase } from './supabase.js?v=1785845496472';
-import { toonToast, datumNaarNL, ontsnap, lokaleISO, formateerIBAN, drukHTML, isAfgelopenKamp } from './utils.js?v=1785845496472';
-import { maakNotificatie } from './auth.js?v=1785845496472';
+import { supabase } from './supabase.js?v=1785845955324';
+import { toonToast, datumNaarNL, ontsnap, lokaleISO, formateerIBAN, drukHTML, isAfgelopenKamp } from './utils.js?v=1785845955324';
+import { maakNotificatie } from './auth.js?v=1785845955324';
 import {
   haalLimietenOp, haalStandaardVergoedingOp,
   berekenGewerkteDagen, berekenContractTotaal, formaatBedrag,
   haalJaarTotaalLesgeverOp, logContractActie, KM_TARIEF_2026
-} from './financieel.js?v=1785845496472';
+} from './financieel.js?v=1785845955324';
 
 // ── Automatische contractgeneratie bij koppeling ────────────────────
 
@@ -51,12 +51,15 @@ export async function genereerContractAutomatisch(lesgeverID, kampID) {
       return bestaand;
     }
 
-    // 2. Haal kamp + lesgever + beschikbaarheid op (parallel)
-    const [kampRes, lgRes, beschikRes, standaarden, limieten] = await Promise.all([
+    // 2. Haal kamp + lesgever + beschikbaarheid + reisgegevens op (parallel)
+    const [kampRes, lgRes, beschikRes, reisRes, standaarden, limieten] = await Promise.all([
       supabase.from('kampen').select('*').eq('id', kampID).single(),
       supabase.from('profielen').select('*').eq('id', lesgeverID).single(),
       supabase.from('beschikbaarheden')
         .select('onbeschikbare_dagen')
+        .eq('lesgever_id', lesgeverID).eq('kamp_id', kampID).maybeSingle(),
+      supabase.from('kamp_lesgevers')
+        .select('kilometers, vervoer')
         .eq('lesgever_id', lesgeverID).eq('kamp_id', kampID).maybeSingle(),
       haalStandaardVergoedingOp(),
       haalLimietenOp(),
@@ -77,23 +80,24 @@ export async function genereerContractAutomatisch(lesgeverID, kampID) {
     // 4. Bepaal dagvergoeding op basis van rol (default 0 als rol onbekend)
     const dagvergoeding = Number(standaarden?.[lesgever?.rol] ?? limieten?.max_per_dag ?? 0);
 
-    // 5. Kilometers en tarief uit het profiel van de lesgever.
+    // 5. Kilometers en tarief uit wat de lesgever per kamp opgaf.
     //
-    // De lesgever geeft per locatie zelf zijn enkele-reisafstand door en of
-    // hij met de fiets of de auto komt. Dat vult het contract automatisch,
-    // zodat de beheerder het niet per contract hoeft in te vullen.
+    // De lesgever vult op zijn profiel per kamp de heenreis in en kiest
+    // auto of fiets. Dat staat op de koppeling zelf (kamp_lesgevers),
+    // niet op het profiel: twee kampen op dezelfde locatie kunnen een
+    // andere reis betekenen.
     //
-    // Staat er niets, dan blijft het 0 km en valt het km-blok weg uit het
-    // contract; de beheerder kan het dan nog altijd handmatig aanvullen.
-    const kmMap = lesgever?.kilometers_per_locatie ?? {};
-    const km    = Number(kmMap[kamp.locatie] ?? 0) || 0;
+    // Vult hij niets in, dan blijft het 0 km en valt het km-blok weg uit
+    // het contract; de beheerder kan het dan nog handmatig aanvullen.
+    const reis = reisRes?.data ?? null;
+    const km = Number(reis?.kilometers ?? 0) || 0;
+
+    // Heen en terug, voor elke dag die werkelijk gewerkt wordt.
     const totaleKM = km * 2 * gewerkteDagen.length;
 
-    // Fiets kent een eigen, lager tarief. Zonder opgave geldt auto -- dat is
-    // het tarief dat ook uit financiele_limieten komt.
-    const vervoerMap = lesgever?.vervoer_per_locatie ?? {};
-    const komtMetFiets = vervoerMap[kamp.locatie] === 'fiets';
-    const kmTarief = komtMetFiets
+    // Fiets kent een eigen, lager tarief. Zonder opgave geldt auto -- dat
+    // is ook het tarief dat uit financiele_limieten komt.
+    const kmTarief = reis?.vervoer === 'fiets'
       ? FIETS_KM_TARIEF
       : Number(limieten?.km_tarief ?? AUTO_KM_TARIEF);
 
