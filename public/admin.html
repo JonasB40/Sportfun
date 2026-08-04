@@ -1096,8 +1096,8 @@
 <div id="toast-container"></div>
 
 <script type="module">
-  import { supabase } from './js/supabase.js?v=1785843895250';
-  import { checkSessie, haalProfielOp, vulNavigatieIn, controleerToegang, initialiseerNotificatieBel, maakNotificatie } from './js/auth.js?v=1785843895250';
+  import { supabase } from './js/supabase.js?v=1785844234240';
+  import { checkSessie, haalProfielOp, vulNavigatieIn, controleerToegang, initialiseerNotificatieBel, maakNotificatie } from './js/auth.js?v=1785844234240';
   import {
     haalAlleKampenOp, slaKampOp, haalKampLesgeversOp,
     koppelLesgever, ontkoppelLesgever,
@@ -1107,20 +1107,20 @@
     genereerContractVoorLesgever, archiveerVerloopenKampen,
     haalBeschikbaarhedenMatrixOp,
     renderGebruikerRij, renderKampRij, kopieerKamp
-  } from './js/admin.js?v=1785843895250';
-  import { genereerKampDagen } from './js/planner.js?v=1785843895250';
+  } from './js/admin.js?v=1785844234240';
+  import { genereerKampDagen } from './js/planner.js?v=1785844234240';
   import {
     nieuweFilterState, filterKampen, splitsArchief, renderFilterBalk, haalKoppelingsMapOp
-  } from './js/kampfilter.js?v=1785843895250';
-  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, datumNaarNL, bevestig, kopieerNaarKlembord, lokaleISO, ontsnap, formateerIBAN, drukHTML, downloadBestand, isAfgelopenKamp } from './js/utils.js?v=1785843895250';
+  } from './js/kampfilter.js?v=1785844234240';
+  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, datumNaarNL, bevestig, kopieerNaarKlembord, lokaleISO, ontsnap, formateerIBAN, drukHTML, downloadBestand, isAfgelopenKamp } from './js/utils.js?v=1785844234240';
   import {
     haalOverzichtPerLesgeverOp, haalAlleContractenFinancieelOp,
     haalLimietenOp, valideerContract, berekenContractTotaal,
     haalJaarTotaalLesgeverOp, markeerBetaaldStatus,
     formaatBedrag, contractStatusPil, slaContractBijwerkenOp, logContractActie,
     berekenGewerkteDagen, HUIDIG_JAAR, MAX_PER_JAAR_2026
-  } from './js/financieel.js?v=1785843895250';
-  import { openContractAfdrukken, genereerContractTekst, genereerContractHTML } from './js/contracten.js?v=1785843895250';
+  } from './js/financieel.js?v=1785844234240';
+  import { openContractAfdrukken, genereerContractTekst, genereerContractHTML } from './js/contracten.js?v=1785844234240';
 
   let huidigProfiel      = null;
   let alleKampen         = [];
@@ -2341,9 +2341,130 @@
         if (knop.dataset.tab === 'contracten') {
           await Promise.all([laadContractenPerKamp(), laadSportfunHandtekeningPreview()]);
         }
+        if (knop.dataset.tab === 'instellingen') {
+          await laadThemas();
+        }
       });
     });
   }
+
+  // ── Instellingen: thema's voor activiteiten ──────────────────────
+  //
+  // De lijst stond eerder hardgecodeerd in de frontend (op drie plaatsen),
+  // waardoor een thema toevoegen een codewijziging vroeg. Nu komt ze uit
+  // activiteit_themas.
+
+  async function laadThemas() {
+    const lijst = document.getElementById('thema-lijst');
+    if (!lijst) return;
+    try {
+      const { data, error } = await supabase
+        .from('activiteit_themas').select('*').order('volgorde');
+      if (error) throw error;
+      renderThemas(data ?? []);
+    } catch (fout) {
+      console.error('[admin] Thema\'s laden mislukt:', fout?.message);
+      lijst.innerHTML = `<p class="font-klein kleur-grijs">
+        Kon de thema's niet laden. Is de migratie 'themas-beheerbaar' al uitgevoerd?</p>`;
+    }
+  }
+
+  function renderThemas(themas) {
+    const lijst = document.getElementById('thema-lijst');
+    if (themas.length === 0) {
+      lijst.innerHTML = '<p class="font-klein kleur-grijs">Nog geen thema\'s. Voeg er hierboven een toe.</p>';
+      return;
+    }
+    lijst.innerHTML = `
+      <div class="tabel-wrapper"><table class="tabel">
+        <thead><tr><th style="width:60px">Emoji</th><th>Naam</th><th>Sleutel</th><th style="width:90px"></th></tr></thead>
+        <tbody>${themas.map(t => `
+          <tr>
+            <td style="font-size:1.2rem">${ontsnap(t.emoji ?? '')}</td>
+            <td class="vet">${ontsnap(t.naam)}</td>
+            <td class="font-klein kleur-grijs" style="font-family:monospace">${ontsnap(t.sleutel)}</td>
+            <td>
+              <button class="knop knop-gevaar knop-klein"
+                      onclick="window._verwijderThema('${t.id}','${ontsnap(t.naam).replace(/'/g,"\\'")}','${ontsnap(t.sleutel)}')">✕</button>
+            </td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>`;
+  }
+
+  /**
+   * Maak een technische sleutel uit een naam: kleine letters, accenten
+   * weg, spaties en leestekens naar liggend streepje. Zo blijft de vorm
+   * gelijk aan de bestaande sleutels ('rustig_concentratie').
+   */
+  function maakThemaSleutel(naam) {
+    return naam.toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 40);
+  }
+
+  document.getElementById('thema-toevoegen')?.addEventListener('click', async () => {
+    const naamVeld  = document.getElementById('thema-naam');
+    const emojiVeld = document.getElementById('thema-emoji');
+    const status    = document.getElementById('thema-status');
+    const naam  = naamVeld.value.trim();
+    const emoji = emojiVeld.value.trim() || null;
+
+    if (!naam) { toonToast('Geef het thema een naam.', 'fout'); naamVeld.focus(); return; }
+    const sleutel = maakThemaSleutel(naam);
+    if (!sleutel) { toonToast('Deze naam levert geen geldige sleutel op.', 'fout'); return; }
+
+    try {
+      // Achteraan in de lijst plaatsen.
+      const { data: bestaand } = await supabase
+        .from('activiteit_themas').select('volgorde').order('volgorde', { ascending: false }).limit(1);
+      const volgende = (bestaand?.[0]?.volgorde ?? 0) + 1;
+
+      const { error } = await supabase
+        .from('activiteit_themas').insert({ sleutel, naam, emoji, volgorde: volgende });
+      if (error) throw error;
+
+      naamVeld.value = ''; emojiVeld.value = '';
+      status.textContent = `"${naam}" toegevoegd.`;
+      toonToast('Thema toegevoegd.', 'succes');
+      await laadThemas();
+    } catch (fout) {
+      const dubbel = /duplicate key|unique/i.test(fout?.message ?? '');
+      toonToast(dubbel
+        ? `Er bestaat al een thema met sleutel "${sleutel}".`
+        : 'Kon thema niet toevoegen: ' + (fout?.message ?? ''), 'fout');
+    }
+  });
+
+  window._verwijderThema = async (id, naam, sleutel) => {
+    // Tel eerst hoeveel fiches dit thema gebruiken. Ze verliezen het thema
+    // niet -- activiteiten_fiches.thema is vrije tekst zonder foreign key --
+    // maar tonen dan enkel de technische sleutel. Dat is het vermelden waard.
+    let inGebruik = 0;
+    try {
+      const { count } = await supabase
+        .from('activiteiten_fiches')
+        .select('id', { count: 'exact', head: true })
+        .eq('thema', sleutel);
+      inGebruik = count ?? 0;
+    } catch { /* telling is niet kritiek */ }
+
+    const waarschuwing = inGebruik > 0
+      ? `\n\n${inGebruik} fiche(s) gebruiken dit thema. Ze behouden het, maar tonen voortaan "${sleutel}" in plaats van "${naam}".`
+      : '';
+    if (!await bevestig(`Thema "${naam}" verwijderen?${waarschuwing}`)) return;
+
+    try {
+      const { error } = await supabase.from('activiteit_themas').delete().eq('id', id);
+      if (error) throw error;
+      toonToast('Thema verwijderd.', 'succes');
+      await laadThemas();
+    } catch (fout) {
+      toonToast('Kon thema niet verwijderen: ' + (fout?.message ?? ''), 'fout');
+    }
+  };
 
   // ── Kampen ──
   let archiefKampenOpen  = false;

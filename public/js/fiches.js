@@ -7,8 +7,8 @@
  * @module fiches
  */
 
-import { supabase } from './supabase.js?v=1785843895250';
-import { toonToast, ontsnap, drukHTML } from './utils.js?v=1785843895250';
+import { supabase } from './supabase.js?v=1785844234240';
+import { toonToast, ontsnap, drukHTML } from './utils.js?v=1785844234240';
 
 // ── Fiches ophalen ──────────────────────────────────────────────────
 
@@ -153,7 +153,22 @@ export function vulFormulierMetFiche(fiche) {
     if (el) el.value = waarde ?? '';
   };
   stel('fiche-naam',         fiche.naam ?? '');
-  stel('fiche-thema',        fiche.thema ?? '');
+
+  // Thema apart: heeft deze fiche een thema dat niet in de keuzelijst
+  // staat -- bijvoorbeeld omdat het intussen verwijderd is -- dan zou de
+  // lijst blanco blijven en het thema stil verdwijnen bij het opslaan.
+  // We voegen het dan als extra optie toe zodat het bewaard blijft.
+  const themaSelect = document.getElementById('fiche-thema');
+  if (themaSelect) {
+    const gewenst = fiche.thema ?? '';
+    if (gewenst && !themaSelect.querySelector(`option[value="${CSS.escape(gewenst)}"]`)) {
+      const optie = document.createElement('option');
+      optie.value = gewenst;
+      optie.textContent = `${themaLabel(gewenst)} (niet meer in de lijst)`;
+      themaSelect.appendChild(optie);
+    }
+    themaSelect.value = gewenst;
+  }
   stel('fiche-categorie',    fiche.categorie ?? '');
   stel('fiche-leeftijd',     fiche.leeftijdsgroep ?? '');
   stel('fiche-locatie',      fiche.locatie ?? 'beide');
@@ -469,7 +484,7 @@ export function categorieLabel(categorie) {
  */
 export function themaLabel(thema) {
   if (!thema) return '';
-  const t = themaCache?.find(x => x.sleutel === thema);
+  const t = themas().find(x => x.sleutel === thema);
   // Terugval op de ruwe sleutel: een fiche kan een thema hebben dat
   // intussen uit de lijst verwijderd is. Beter de sleutel tonen dan niets.
   if (!t) return thema;
@@ -488,11 +503,28 @@ export function themaLabel(thema) {
 let themaCache = null;
 
 /**
+ * De oorspronkelijke vijf thema's, als terugval.
+ *
+ * Zolang de migratie 'themas-beheerbaar' niet is uitgevoerd, bestaat de
+ * tabel activiteit_themas nog niet. Zonder deze terugval zou de
+ * keuzelijst leegvallen en zouden bestaande fiches hun thema niet meer
+ * kunnen tonen of bewaren -- de app mag niet stuk door een migratie die
+ * nog moet draaien. Zodra de tabel er is, wint die.
+ */
+const STANDAARD_THEMAS = [
+  { sleutel: 'waterspelen',         naam: 'Waterspelen',           emoji: '💧', volgorde: 1 },
+  { sleutel: 'balspelen',           naam: 'Balspelen',             emoji: '⚽', volgorde: 2 },
+  { sleutel: 'tikspellen',          naam: 'Tikspellen',            emoji: '🏃', volgorde: 3 },
+  { sleutel: 'estafettes',          naam: 'Estafettes',            emoji: '🏁', volgorde: 4 },
+  { sleutel: 'rustig_concentratie', naam: 'Rustig / Concentratie', emoji: '🧩', volgorde: 5 },
+];
+
+/**
  * Laad de thema-lijst en vul de cache. Roep dit één keer aan vóór het
  * eerste render van fiches.
  *
  * @param {boolean} [herlaad=false] - Forceer opnieuw ophalen.
- * @returns {Promise<Array<{id,sleutel,naam,emoji,volgorde}>>}
+ * @returns {Promise<Array<{sleutel,naam,emoji,volgorde}>>}
  */
 export async function haalThemasOp(herlaad = false) {
   if (themaCache && !herlaad) return themaCache;
@@ -502,19 +534,27 @@ export async function haalThemasOp(herlaad = false) {
       .select('*')
       .order('volgorde', { ascending: true });
     if (error) throw error;
-    themaCache = data ?? [];
+    // Een lege tabel is geen reden om zonder thema's te draaien: dat
+    // wijst op een migratie die de standaardrijen niet heeft ingevoegd.
+    themaCache = (data?.length ?? 0) > 0 ? data : STANDAARD_THEMAS;
   } catch (fout) {
-    // Zonder lijst blijft de app werken: labels vallen terug op de
-    // sleutel en de keuzelijst toont enkel "Geen thema".
-    console.error('[fiches] Thema\'s laden mislukt:', fout?.message);
-    themaCache = [];
+    // Tabel bestaat nog niet (migratie niet uitgevoerd) of query faalde.
+    console.warn('[fiches] Thema\'s uit database niet beschikbaar, '
+      + 'terugval op de standaardlijst:', fout?.message);
+    themaCache = STANDAARD_THEMAS;
   }
   return themaCache;
 }
 
-/** Geef de gecachte thema's terug (leeg tot haalThemasOp() gedraaid heeft). */
+/**
+ * Geef de thema's terug voor synchroon gebruik (labels, keuzelijsten).
+ *
+ * Heeft haalThemasOp() nog niet gedraaid, dan geldt de standaardlijst.
+ * Zo tonen fiches nooit een lege keuzelijst of een kale sleutel, ook niet
+ * wanneer er iets rendert vóór het laden klaar is.
+ */
 export function themas() {
-  return themaCache ?? [];
+  return themaCache ?? STANDAARD_THEMAS;
 }
 
 /** Bouw <option>-regels voor een thema-keuzelijst. */

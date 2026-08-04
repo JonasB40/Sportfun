@@ -1055,12 +1055,12 @@
 </div>
 
 <script type="module">
-  import { supabase } from './js/supabase.js?v=1785843895250';
-  import { checkSessie, haalProfielOp, vulNavigatieIn, initialiseerNotificatieBel, initialiseerContractBadge } from './js/auth.js?v=1785843895250';
+  import { supabase } from './js/supabase.js?v=1785844234240';
+  import { checkSessie, haalProfielOp, vulNavigatieIn, initialiseerNotificatieBel, initialiseerContractBadge } from './js/auth.js?v=1785844234240';
   import {
     haalAlleKampenOp, haalAlleGebruikersOp, haalKoppelingenOverzichtOp,
     archiveerVerloopenKampen
-  } from './js/admin.js?v=1785843895250';
+  } from './js/admin.js?v=1785844234240';
   import {
     genereerKampDagen,
     haalKampGroepenOp, slaKampGroepenOp,
@@ -1069,12 +1069,12 @@
     haalBevestigdeKoppelingenOp,
     aanvaardKoppeling, weigerKoppeling, annuleerKoppeling,
     haalUitnodigingenOp, haalKampTeamOp
-  } from './js/planner.js?v=1785843895250';
-  import { haalFichesOp, haalFicheOp, renderFicheDetail, haalMateriaaloVerzichtVoorKamp, genereerMateriaaloVerzichtHTML } from './js/fiches.js?v=1785843895250';
-  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, formateerDatum, datumNaarNL, dagNaam, lokaleISO, ontsnap, drukHTML, isAfgelopenKamp, toonKampStatus } from './js/utils.js?v=1785843895250';
+  } from './js/planner.js?v=1785844234240';
+  import { haalFichesOp, haalFicheOp, renderFicheDetail, haalMateriaaloVerzichtVoorKamp, genereerMateriaaloVerzichtHTML } from './js/fiches.js?v=1785844234240';
+  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, toonToast, formateerDatum, datumNaarNL, dagNaam, lokaleISO, ontsnap, drukHTML, isAfgelopenKamp, toonKampStatus } from './js/utils.js?v=1785844234240';
   import {
     nieuweFilterState, filterKampen, splitsArchief, renderFilterBalk, haalKoppelingsMapOp
-  } from './js/kampfilter.js?v=1785843895250';
+  } from './js/kampfilter.js?v=1785844234240';
 
   // ── Globale state ────────────────────────────────────────────────
   let huidigProfiel = null;
@@ -1719,6 +1719,38 @@
     const stijlen = [...document.querySelectorAll('style')]
       .map(s => s.textContent).join('\n');
 
+    // ── Op één bladzijde passen ────────────────────────────────────
+    //
+    // De tijdlijn is opgebouwd met vaste pixelhoogtes per uur (tijdNaarPx),
+    // dus ze krimpt niet mee met het papier. Een volledige dag van 8u tot
+    // 17u is hoger dan een liggende A4 en liep daardoor over twee
+    // bladzijden -- de naopvang viel er telkens af.
+    //
+    // We meten wat er werkelijk staat en schalen het geheel met een
+    // transform. Zo blijven alle verhoudingen kloppen; alleen de tekst
+    // wordt kleiner. Bij weinig inhoud blijft de schaal 1, want vergroten
+    // zou de tekst onnodig grof maken.
+    const AFDRUK = {
+      // Bruikbaar gebied in CSS-pixels (96 dpi), A4 min 10mm marge rondom.
+      // Liggend: 277 x 190 mm. Staand: 190 x 277 mm.
+      breedte: (isWeek ? 277 : 190) * 96 / 25.4,
+      hoogte:  (isWeek ? 190 : 277) * 96 / 25.4,
+    };
+    const KOP_HOOGTE = 58;   // titelblok met scheidingslijn
+
+    const inhoudBreedte = Math.max(bron.scrollWidth, 1);
+    const inhoudHoogte  = Math.max(bron.scrollHeight, 1);
+    const schaal = Math.min(
+      AFDRUK.breedte / inhoudBreedte,
+      (AFDRUK.hoogte - KOP_HOOGTE) / inhoudHoogte,
+      1
+    );
+
+    // De geschaalde inhoud blijft zijn oorspronkelijke ruimte innemen in
+    // de paginastroom; een wikkel met de verkleinde hoogte voorkomt dat er
+    // een lege tweede bladzijde bijkomt.
+    const wikkelHoogte = Math.ceil(inhoudHoogte * schaal);
+
     drukHTML(`<!DOCTYPE html><html lang="nl"><head>
       <meta charset="UTF-8">
       <title>${ontsnap(kampNaam)} — ${ontsnap(ondertitel)}</title>
@@ -1732,22 +1764,43 @@
         .geen-print, .schema-knop, .dagfiche-verwijder-knop,
         .dag-fiche-toevoegen-knop, .modus-toggle-rij, button { display: none !important; }
 
+        /* "Klik om lesgever toe te wijzen" is een instructie voor het
+           scherm en zegt niets op papier -- daar betekent leeg gewoon
+           dat er nog niemand toegewezen is. */
+        .schema-lg.leeg, .schema-geen-fiche { visibility: hidden !important; }
+
         .afdruk-kop {
-          margin-bottom: 10px; padding-bottom: 6px;
+          margin-bottom: 8px; padding-bottom: 5px;
           border-bottom: 2px solid #148869;
         }
-        .afdruk-kop h1 { font-size: 15pt; margin: 0; color: #194338; }
-        .afdruk-kop .sub { font-size: 10pt; color: #6B7280; margin-top: 2px; }
+        .afdruk-kop h1 { font-size: 14pt; margin: 0; color: #194338; }
+        .afdruk-kop .sub { font-size: 9pt; color: #6B7280; margin-top: 2px; }
 
-        /* Blokken niet over een paginagrens laten breken. */
-        .schema-blok, .schema-rij, .week-dag-kolom { break-inside: avoid; }
+        /* De wikkel schaalt de tijdlijn tot ze op één bladzijde past.
+           transform-origin linksboven zodat er geen ruimte wegvalt. */
+        .afdruk-schaal {
+          transform: scale(${schaal.toFixed(4)});
+          transform-origin: top left;
+          width: ${inhoudBreedte}px;
+        }
+        .afdruk-schaal-wikkel {
+          height: ${wikkelHoogte}px;
+          overflow: hidden;
+        }
+
+        /* Eén bladzijde: niets mag nog opsplitsen. */
+        .afdruk-schaal-wikkel, .schema-blok, .schema-rij, .week-dag-kolom {
+          break-inside: avoid; page-break-inside: avoid;
+        }
       </style>
     </head><body>
       <div class="afdruk-kop">
         <h1>${ontsnap(kampNaam)}</h1>
         <div class="sub">${ontsnap(ondertitel)} · ${isWeek ? 'weekweergave' : 'dagweergave'}</div>
       </div>
-      ${bron.innerHTML}
+      <div class="afdruk-schaal-wikkel">
+        <div class="afdruk-schaal">${bron.innerHTML}</div>
+      </div>
     </body></html>`);
   };
 
