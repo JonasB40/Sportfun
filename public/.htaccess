@@ -1,0 +1,41 @@
+# Apache-instellingen voor het SportFun Portaal (Vimexx, DirectAdmin).
+#
+# Dit is het equivalent van _headers, dat alleen door Netlify en
+# Cloudflare Pages gelezen wordt. Op Apache moet hetzelfde via .htaccess.
+# Upload dus BEIDE bestanden niet: _headers mag weg, dit moet mee.
+
+# ── HTML nooit uit de cache serveren ─────────────────────────────
+#
+# De JS wordt geladen met ?v=<versie> erachter, en dat versienummer staat
+# in de HTML. Haalt de browser een oude HTML uit zijn cache, dan blijft
+# hij ook de oude JS gebruiken -- een nieuwe versie bereikt de gebruiker
+# dan nooit, zelfs niet na Ctrl+F5.
+#
+# Dit is op 2026-07-28 daadwerkelijk misgegaan. Zonder deze regels loop je
+# na elke upload het risico dat je wijzigingen niemand bereiken.
+<FilesMatch "\.(html)$">
+  Header set Cache-Control "no-cache, must-revalidate"
+</FilesMatch>
+
+# Afbeeldingen veranderen zelden en hebben een vaste naam.
+<FilesMatch "\.(svg|png|jpg|jpeg|webp|ico)$">
+  Header set Cache-Control "public, max-age=604800"
+</FilesMatch>
+
+# ── Beveiligingsheaders ──────────────────────────────────────────
+<IfModule mod_headers.c>
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "geolocation=(), camera=(), microphone=()"
+  # Forceer HTTPS gedurende 1 jaar. Zet dit pas aan als je SSL-certificaat
+  # werkt, anders sluit je bezoekers buiten.
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+</IfModule>
+
+# ── Eigen foutpagina ─────────────────────────────────────────────
+ErrorDocument 404 /404.html
+
+# ── Mapinhoud niet tonen ─────────────────────────────────────────
+# Zonder dit toont Apache een bladerbare lijst van js/ en css/.
+Options -Indexes
