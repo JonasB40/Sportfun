@@ -88,6 +88,48 @@
       border-radius: 2px;
     }
 
+    /* Verplaatsing per locatie */
+    .reis-blok {
+      border: 1.5px solid var(--kleur-lichtgrijs);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      background: var(--kleur-wit);
+    }
+    /* Een locatie zonder afstand valt zacht op: het contract mist die
+       vergoeding dan, maar het is geen fout van de gebruiker. */
+    .reis-blok.onvolledig {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(255, 253, 231, 0.55);
+    }
+    .reis-kop {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 6px;
+    }
+    .reis-locatie { font-weight: 800; color: var(--kleur-donkergroen); font-size: 0.95rem; }
+    .reis-telling {
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.04em; color: var(--kleur-middengroen);
+      background: rgba(20,136,105,0.10); border-radius: 20px; padding: 3px 9px;
+    }
+    .reis-kampen {
+      list-style: none; margin: 0 0 10px; padding: 0;
+      font-size: 0.8rem; color: var(--kleur-grijs);
+    }
+    .reis-kampen li { padding: 1px 0 1px 14px; position: relative; }
+    .reis-kampen li::before {
+      content: '•'; position: absolute; left: 2px; color: var(--kleur-middengroen);
+    }
+    .reis-invoer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .reis-veld { position: relative; display: inline-flex; align-items: center; }
+    .reis-veld input { width: 118px; padding-right: 34px; margin: 0; }
+    .reis-eenheid {
+      position: absolute; right: 12px; font-size: 0.8rem;
+      color: var(--kleur-grijs); pointer-events: none;
+    }
+    .reis-invoer select { width: auto; margin: 0; }
+    .reis-hint { font-size: 0.78rem; color: #92400E; }
+
     /* IBAN */
     .iban-display {
       font-family: 'Courier New', monospace;
@@ -313,9 +355,9 @@
               <h2 class="kaart-titel">Verplaatsing</h2>
             </div>
             <p style="font-size:0.85rem;color:var(--kleur-grijs);margin-bottom:14px">
-              Geef per kamp op hoeveel kilometer de heenreis is en hoe je er
-              komt. Dit wordt in je vrijwilligerscontract verwerkt — heen en
-              terug, voor elke dag die je werkt.
+              Geef per locatie op hoeveel kilometer je heen én terug rijdt op
+              één dag, en hoe je er komt. Dit wordt automatisch in je
+              vrijwilligerscontract verwerkt voor elke dag die je werkt.
             </p>
             <div id="verplaatsing-lijst">
               <div style="text-align:center;padding:20px;color:var(--kleur-grijs)">
@@ -600,14 +642,14 @@
 <div id="toast-container"></div>
 
 <script type="module">
-  import { supabase } from './js/supabase.js?v=1785846208177';
-  import { checkSessie, haalProfielOp, vulNavigatieIn, rolLabel, initialiseerNotificatieBel } from './js/auth.js?v=1785846208177';
-  import { haalContractenOp, renderContractItem, renderContractModal, onderteken, openContractAfdrukken } from './js/contracten.js?v=1785846208177';
-  import { KM_TARIEF_2026 as KM_TARIEF } from './js/financieel.js?v=1785846208177';
+  import { supabase } from './js/supabase.js?v=1786002198715';
+  import { checkSessie, haalProfielOp, vulNavigatieIn, rolLabel, initialiseerNotificatieBel } from './js/auth.js?v=1786002198715';
+  import { haalContractenOp, renderContractItem, renderContractModal, onderteken, openContractAfdrukken } from './js/contracten.js?v=1786002198715';
+  import { KM_TARIEF_2026 as KM_TARIEF } from './js/financieel.js?v=1786002198715';
   import {
     haalJaarTotaalLesgeverOp, haalLimietenOp, formaatBedrag, contractStatusPil, HUIDIG_JAAR
-  } from './js/financieel.js?v=1785846208177';
-  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, datumNaarNL, toonToast, isAfgelopenKamp, ontsnap } from './js/utils.js?v=1785846208177';
+  } from './js/financieel.js?v=1786002198715';
+  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, datumNaarNL, toonToast, isAfgelopenKamp, ontsnap } from './js/utils.js?v=1786002198715';
 
   let huidigProfiel = null;
 
@@ -1190,21 +1232,27 @@
       }).join('');
 
       return `
-        <div class="profiel-veld" data-koppelingen="${ontsnap(ids)}">
-          <div class="vet" style="font-size:0.92rem">📍 ${ontsnap(locatie)}</div>
-          <ul class="font-klein kleur-grijs" style="margin:4px 0 8px;padding-left:18px">${kampen}</ul>
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-            <input type="number" class="verplaatsing-km" value="${km}"
-                   min="0" max="500" step="0.1" placeholder="0" style="width:110px"
-                   aria-label="Heenreis in kilometer naar ${ontsnap(locatie)}">
-            <span class="font-klein kleur-grijs">km heen</span>
-            <select class="verplaatsing-vervoer" style="width:auto"
+        <div class="reis-blok${km === '' ? ' onvolledig' : ''}" data-koppelingen="${ontsnap(ids)}">
+          <div class="reis-kop">
+            <span class="reis-locatie">📍 ${ontsnap(locatie)}</span>
+            ${groep.length > 1
+              ? `<span class="reis-telling">${groep.length} kampen</span>`
+              : ''}
+          </div>
+          <ul class="reis-kampen">${kampen}</ul>
+          <div class="reis-invoer">
+            <div class="reis-veld">
+              <input type="number" class="verplaatsing-km" value="${km}"
+                     min="0" max="500" step="0.1" placeholder="0"
+                     aria-label="Kilometers heen en terug naar ${ontsnap(locatie)}">
+              <span class="reis-eenheid">km</span>
+            </div>
+            <select class="verplaatsing-vervoer"
                     aria-label="Vervoermiddel naar ${ontsnap(locatie)}">
               <option value="auto"  ${vervoer === 'auto'  ? 'selected' : ''}>🚗 Auto</option>
               <option value="fiets" ${vervoer === 'fiets' ? 'selected' : ''}>🚲 Fiets</option>
             </select>
-            <span class="font-klein kleur-grijs">${
-              groep.length > 1 ? `geldt voor ${groep.length} kampen` : ''}</span>
+            ${km === '' ? '<span class="reis-hint">nog niet ingevuld</span>' : ''}
           </div>
         </div>`;
     }).join('');
@@ -1215,15 +1263,15 @@
   /**
    * Werk de kilometers van een bestaand, nog niet ondertekend contract bij.
    *
-   * De afstand geldt per dag heen; het contract bewaart het totaal voor
-   * alle gewerkte dagen, dus heen en terug maal het aantal dagen. Dat is
-   * dezelfde rekenwijze als bij het automatisch aanmaken.
+   * De lesgever geeft de dagafstand heen en terug op; het contract
+   * bewaart het totaal over alle gewerkte dagen. Zelfde rekenwijze als
+   * bij het automatisch aanmaken.
    *
    * @param {string} kampID
-   * @param {number|null} kmHeen - Enkele reis, of null als niet ingevuld.
+   * @param {number|null} kmPerDag - Heen en terug op één dag, of null.
    * @param {string} vervoer - 'auto' of 'fiets'.
    */
-  async function werkContractKilometersBij(kampID, kmHeen, vervoer) {
+  async function werkContractKilometersBij(kampID, kmPerDag, vervoer) {
     const { data: contract } = await supabase
       .from('contracten')
       .select('id, aantal_dagen, gewerkte_dagen, ondertekend, betaald')
@@ -1235,7 +1283,7 @@
     if (contract.ondertekend || contract.betaald) return;  // niet meer aanraken
 
     const dagen = contract.gewerkte_dagen?.length || contract.aantal_dagen || 0;
-    const totaal = kmHeen === null ? 0 : +(kmHeen * 2 * dagen).toFixed(1);
+    const totaal = kmPerDag === null ? 0 : +(kmPerDag * dagen).toFixed(1);
     const tarief = vervoer === 'fiets' ? 0.37 : KM_TARIEF;
 
     // totaal_bedrag is een gegenereerde kolom en wordt door de database

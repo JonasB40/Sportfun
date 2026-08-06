@@ -7,14 +7,14 @@
  * @module contracten
  */
 
-import { supabase } from './supabase.js?v=1785846208177';
-import { toonToast, datumNaarNL, ontsnap, lokaleISO, formateerIBAN, drukHTML, isAfgelopenKamp } from './utils.js?v=1785846208177';
-import { maakNotificatie } from './auth.js?v=1785846208177';
+import { supabase } from './supabase.js?v=1786002198715';
+import { toonToast, datumNaarNL, ontsnap, lokaleISO, formateerIBAN, drukHTML, isAfgelopenKamp } from './utils.js?v=1786002198715';
+import { maakNotificatie } from './auth.js?v=1786002198715';
 import {
   haalLimietenOp, haalStandaardVergoedingOp,
   berekenGewerkteDagen, berekenContractTotaal, formaatBedrag,
   haalJaarTotaalLesgeverOp, logContractActie, KM_TARIEF_2026
-} from './financieel.js?v=1785846208177';
+} from './financieel.js?v=1786002198715';
 
 // ── Automatische contractgeneratie bij koppeling ────────────────────
 
@@ -82,8 +82,9 @@ export async function genereerContractAutomatisch(lesgeverID, kampID) {
 
     // 5. Kilometers en tarief uit wat de lesgever per kamp opgaf.
     //
-    // De lesgever vult op zijn profiel per kamp de heenreis in en kiest
-    // auto of fiets. Dat staat op de koppeling zelf (kamp_lesgevers),
+    // De lesgever vult op zijn profiel per locatie de dagafstand heen en
+    // terug in en kiest auto of fiets. Dat staat op de koppeling zelf
+    // (kamp_lesgevers),
     // niet op het profiel: twee kampen op dezelfde locatie kunnen een
     // andere reis betekenen.
     //
@@ -92,8 +93,9 @@ export async function genereerContractAutomatisch(lesgeverID, kampID) {
     const reis = reisRes?.data ?? null;
     const km = Number(reis?.kilometers ?? 0) || 0;
 
-    // Heen en terug, voor elke dag die werkelijk gewerkt wordt.
-    const totaleKM = km * 2 * gewerkteDagen.length;
+    // km is de dagafstand heen en terug, zoals de lesgever ze opgeeft.
+    // Het contract bewaart het totaal over alle gewerkte dagen.
+    const totaleKM = km * gewerkteDagen.length;
 
     // Fiets kent een eigen, lager tarief. Zonder opgave geldt auto -- dat
     // is ook het tarief dat uit financiele_limieten komt.
@@ -122,6 +124,22 @@ export async function genereerContractAutomatisch(lesgeverID, kampID) {
     //     beheerder het kan bijsturen. We blokkeren de aanmaak niet, want de
     //     lesgever heeft een contract nodig voor het bevestigde kamp.
     let opmerking = null;
+
+    // Ontbrekende reisafstand vastleggen op het contract.
+    //
+    // De lesgever vult die zelf in op zijn profiel, maar bij het koppelen
+    // heeft hij dat mogelijk nog niet gedaan. Zonder melding krijgt hij
+    // stilzwijgend een contract zonder kilometervergoeding. De beheerder
+    // ziet deze opmerking in het contractoverzicht en kan de kilometers
+    // handmatig ingeven, of wachten tot de lesgever ze invult -- dan wordt
+    // het contract automatisch bijgewerkt.
+    if (km <= 0) {
+      opmerking = 'Nog geen reisafstand ingevuld door de lesgever, dus geen '
+        + 'kilometervergoeding in dit contract. Vult de lesgever ze alsnog in, '
+        + 'dan wordt dit contract automatisch bijgewerkt. Je kunt de kilometers '
+        + 'ook zelf ingeven.';
+    }
+
     try {
       const kampJaar = Number(kamp.startdatum?.slice(0, 4)) || limieten?.jaar;
       const ditForfait = +(dagvergoeding * gewerkteDagen.length).toFixed(2);
@@ -129,7 +147,8 @@ export async function genereerContractAutomatisch(lesgeverID, kampID) {
       const nieuwForfait = +(bestaandForfait + ditForfait).toFixed(2);
       const jaarMax = Number(limieten?.max_per_jaar ?? 0);
       if (jaarMax > 0 && nieuwForfait > jaarMax) {
-        opmerking = `⚠️ Jaarplafond ${kampJaar}: forfaitair totaal €${nieuwForfait.toFixed(2)} `
+        // Voorafgaande melding behouden: beide zijn voor de beheerder nuttig.
+        opmerking = (opmerking ? opmerking + String.fromCharCode(10, 10) : '') + `⚠️ Jaarplafond ${kampJaar}: forfaitair totaal €${nieuwForfait.toFixed(2)} `
           + `overschrijdt het maximum van €${jaarMax.toFixed(2)}. Pas de vergoeding aan of `
           + `gebruik een reële kostenvergoeding.`;
       }
