@@ -7,8 +7,8 @@
  * @module auth
  */
 
-import { supabase } from './supabase.js?v=1786006709851';
-import { ontsnap } from './utils.js?v=1786006709851';
+import { supabase } from './supabase.js?v=1786024573021';
+import { ontsnap } from './utils.js?v=1786024573021';
 
 // ── Logout altijd beschikbaar ───────────────────────────────────────
 // Koppelt de uitlogknop zodra het DOM klaar is — defensief verpakt
@@ -46,6 +46,33 @@ export async function checkSessie() {
     window.location.href = 'index.html';
     return null;
   }
+
+  // Goedkeuring hier controleren, niet enkel bij het aanmelden.
+  //
+  // supabase.auth.signUp() geeft meteen een geldige sessie terug wanneer
+  // e-mailbevestiging uitstaat. Wie zich net registreerde was dus al
+  // ingelogd en kwam nooit langs login(), waar de controle eerder als
+  // enige stond. Die persoon kon zo rechtstreeks naar het dashboard,
+  // terwijl zijn aanvraag nog op goedkeuring wachtte.
+  //
+  // Elke pagina roept checkSessie() aan bij het laden, dus dit is de
+  // enige plek die geen enkele weg overslaat.
+  const { data: profiel } = await supabase
+    .from('profielen')
+    .select('goedkeuring, actief')
+    .eq('id', session.user.id)
+    .maybeSingle();
+
+  if (profiel && (profiel.goedkeuring !== 'goedgekeurd' || profiel.actief === false)) {
+    await supabase.auth.signOut().catch(() => {});
+    // De reden meegeven zodat de inlogpagina kan uitleggen wat er scheelt
+    // in plaats van iemand zwijgend terug te sturen.
+    window.location.href = 'index.html?toegang='
+      + encodeURIComponent(profiel.goedkeuring === 'geweigerd' ? 'geweigerd'
+        : profiel.actief === false ? 'inactief' : 'wacht');
+    return null;
+  }
+
   return session.user;
 }
 

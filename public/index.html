@@ -151,9 +151,31 @@
   <script>window.__hashBijLaden = window.location.hash || '';</script>
 
   <script type="module">
-    import { supabase } from './js/supabase.js?v=1786006709851';
-    import { login, stuurWachtwoordReset, haalRolOp, stuurDoorOpRol } from './js/auth.js?v=1786006709851';
-    import { toonToast } from './js/utils.js?v=1786006709851';
+    import { supabase } from './js/supabase.js?v=1786024573021';
+    import { login, stuurWachtwoordReset, haalRolOp, stuurDoorOpRol } from './js/auth.js?v=1786024573021';
+    import { toonToast } from './js/utils.js?v=1786024573021';
+
+    // ── Teruggestuurd wegens ontbrekende toegang ────────────────────
+    //
+    // checkSessie() stuurt iemand hierheen met ?toegang=... wanneer zijn
+    // account nog wacht, geweigerd is of gedeactiveerd werd. Zonder deze
+    // uitleg zou hij zwijgend op de inlogpagina belanden en niet weten
+    // waarom hij eruit vloog.
+    (() => {
+      const reden = new URLSearchParams(location.search).get('toegang');
+      if (!reden) return;
+      const el = document.getElementById('login-fout');
+      el.textContent = {
+        wacht:     'Je aanvraag wacht nog op goedkeuring door een beheerder. '
+                 + 'Je krijgt bericht zodra ze beoordeeld is.',
+        geweigerd: 'Je aanvraag is niet goedgekeurd. Neem contact op met een beheerder.',
+        inactief:  'Dit account is niet meer actief. Neem contact op met een beheerder.',
+      }[reden] ?? 'Je hebt geen toegang tot het portaal.';
+      el.classList.remove('verborgen');
+      // Uit de adresbalk halen, anders blijft de melding staan na een
+      // geslaagde poging met een ander account.
+      history.replaceState(null, '', location.pathname);
+    })();
 
     // ── Herstel-link herkennen ──────────────────────────────────────
     // Supabase zet het token in de fragment-URL (#access_token=...&type=recovery).

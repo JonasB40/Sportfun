@@ -66,7 +66,7 @@ const robuusteOpslag = {
 /**
  * De gedeelde Supabase client instantie.
  * Importeer deze in alle andere modules via:
- *   import { supabase } from './supabase.js?v=1786006709851';
+ *   import { supabase } from './supabase.js?v=1786024573021';
  */
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {

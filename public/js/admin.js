@@ -6,10 +6,10 @@
  * @module admin
  */
 
-import { supabase, maakGebruikerViaSignup } from './supabase.js?v=1786006709851';
-import { toonToast, datumNaarNL, genereerToken, ontsnap, lokaleISO, toonKampStatus, bevestig } from './utils.js?v=1786006709851';
-import { genereerContractTekst, slaContractOp } from './contracten.js?v=1786006709851';
-import { maakNotificatie } from './auth.js?v=1786006709851';
+import { supabase, maakGebruikerViaSignup } from './supabase.js?v=1786024573021';
+import { toonToast, datumNaarNL, genereerToken, ontsnap, lokaleISO, toonKampStatus, bevestig } from './utils.js?v=1786024573021';
+import { genereerContractTekst, slaContractOp } from './contracten.js?v=1786024573021';
+import { maakNotificatie } from './auth.js?v=1786024573021';
 
 // ── Kampbeheer ──────────────────────────────────────────────────────
 
@@ -393,7 +393,7 @@ export async function koppelLesgever(kampID, lesgeverID, kampNaam, direct = fals
     // Automatisch contract aanmaken als status meteen 'bevestigd' is
     if (direct) {
       try {
-        const { genereerContractAutomatisch } = await import('./contracten.js?v=1786006709851');
+        const { genereerContractAutomatisch } = await import('./contracten.js?v=1786024573021');
         const contract = await genereerContractAutomatisch(lesgeverID, kampID);
         if (contract) {
           toonToast(`Lesgever gekoppeld aan "${kampNaam}". Contract automatisch aangemaakt.`, 'succes');
@@ -431,7 +431,7 @@ async function stuurKoppelingNotificatie(lesgeverID, kampNaam, direct = false) {
   await maakNotificatie(lesgeverID, 'ingepland', bericht, 'planner.html');
 
   try {
-    const { supabase: sb } = await import('./supabase.js?v=1786006709851');
+    const { supabase: sb } = await import('./supabase.js?v=1786024573021');
     await sb.functions.invoke('stuur-email-notificatie', {
       body: { type: direct ? 'koppeling_direct' : 'uitnodiging', lesgeverID, kampNaam },
     });
@@ -851,6 +851,11 @@ export async function maakNieuwGebruikerAan(gegevens, aangemaakt_door) {
         telefoon:        telefoon || null,
         uitgenodigd_door: aangemaakt_door,
         actief:          true,
+        // Een beheerder die zelf een account aanmaakt, is de goedkeuring.
+        // Zonder dit blijft het profiel op 'wacht' staan -- de trigger zet
+        // dat voor élke nieuwe gebruiker -- en zou checkSessie() die
+        // persoon meteen weer buitenzetten.
+        goedkeuring:     'goedgekeurd',
       }, { onConflict: 'id' });
 
     if (profielFout) {
