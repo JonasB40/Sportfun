@@ -151,9 +151,9 @@
   <script>window.__hashBijLaden = window.location.hash || '';</script>
 
   <script type="module">
-    import { supabase } from './js/supabase.js?v=1786005238079';
-    import { login, stuurWachtwoordReset, haalRolOp, stuurDoorOpRol } from './js/auth.js?v=1786005238079';
-    import { toonToast } from './js/utils.js?v=1786005238079';
+    import { supabase } from './js/supabase.js?v=1786006709851';
+    import { login, stuurWachtwoordReset, haalRolOp, stuurDoorOpRol } from './js/auth.js?v=1786006709851';
+    import { toonToast } from './js/utils.js?v=1786006709851';
 
     // ── Herstel-link herkennen ──────────────────────────────────────
     // Supabase zet het token in de fragment-URL (#access_token=...&type=recovery).
@@ -442,9 +442,13 @@
 
         // Alles wegdoen, niet enkel de sb-sleutels. Resten van een vorig
         // project of een half geschreven sessie kunnen supabase-js een
-        // token laten meesturen dat de server niet accepteert. In een
-        // incognitovenster werkt inloggen wél, en dat verschil is precies
-        // de opslag — dus die maken we hier volledig schoon.
+        // token laten meesturen dat de server niet accepteert.
+        //
+        // Dit is een laatste redmiddel. De gewone oorzaak — een extensie
+        // die localStorage blijft leegmaken — wordt sinds de aangepaste
+        // opslag in supabase.js al opgevangen: de sessie blijft dan in
+        // het geheugen staan. Wist deze code alsnog, dan doet ze dat pas
+        // nadat drie pogingen mét die opvang zijn mislukt.
         await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
         try {
           localStorage.clear();

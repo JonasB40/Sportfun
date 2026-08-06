@@ -17,15 +17,63 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 // Supabase project: coiocqvopxgvdezuwqou
 
 /**
+ * Opslag die tegen een leeggemaakte localStorage kan.
+ *
+ * HET PROBLEEM
+ *   Sommige privacy- en cookie-opruimextensies wissen localStorage
+ *   voortdurend leeg. Aanmelden lukt dan wel — supabase-js krijgt zijn
+ *   tokens — maar zodra de app de sessie terugleest is die al gewist.
+ *   Elk vervolgverzoek geldt dan als anoniem, waardoor de gebruiker zijn
+ *   eigen profiel niet meer kan lezen en de app meldt dat het profiel
+ *   ontbreekt. In een privévenster staan die extensies uit; dáár werkte
+ *   het wel, en dat verschil bracht ons hier.
+ *
+ * DE OPLOSSING
+ *   Een tussenlaag die alles óók in het geheugen houdt. Schrijven gaat
+ *   naar allebei; lezen komt uit het geheugen zodra localStorage niets
+ *   (meer) teruggeeft. Wist een extensie de opslag, dan blijft de sessie
+ *   binnen het tabblad gewoon werken.
+ *
+ *   Het geheugen overleeft geen herlaadbeurt. Blijft localStorage
+ *   onbetrouwbaar, dan moet de gebruiker na een herlaad opnieuw
+ *   aanmelden — vervelend, maar oneindig beter dan helemaal niet binnen
+ *   kunnen. Werkt localStorage normaal, dan verandert er niets.
+ */
+const geheugen = new Map();
+
+const robuusteOpslag = {
+  getItem(sleutel) {
+    let waarde = null;
+    try { waarde = window.localStorage.getItem(sleutel); } catch { /* geblokkeerd */ }
+    if (waarde !== null) {
+      // Houd het geheugen gelijk, zodat een latere wissing opgevangen wordt.
+      geheugen.set(sleutel, waarde);
+      return waarde;
+    }
+    return geheugen.has(sleutel) ? geheugen.get(sleutel) : null;
+  },
+  setItem(sleutel, waarde) {
+    geheugen.set(sleutel, waarde);
+    try { window.localStorage.setItem(sleutel, waarde); } catch { /* geblokkeerd */ }
+  },
+  removeItem(sleutel) {
+    // Wel degelijk verwijderen: dit is de weg die uitloggen gebruikt.
+    geheugen.delete(sleutel);
+    try { window.localStorage.removeItem(sleutel); } catch { /* geblokkeerd */ }
+  },
+};
+
+/**
  * De gedeelde Supabase client instantie.
  * Importeer deze in alle andere modules via:
- *   import { supabase } from './supabase.js?v=1786005238079';
+ *   import { supabase } from './supabase.js?v=1786006709851';
  */
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
+    storage: robuusteOpslag,
   },
 });
 

@@ -7,8 +7,8 @@
  * @module auth
  */
 
-import { supabase } from './supabase.js?v=1786005238079';
-import { ontsnap } from './utils.js?v=1786005238079';
+import { supabase } from './supabase.js?v=1786006709851';
+import { ontsnap } from './utils.js?v=1786006709851';
 
 // ── Logout altijd beschikbaar ───────────────────────────────────────
 // Koppelt de uitlogknop zodra het DOM klaar is — defensief verpakt
