@@ -3,6 +3,10 @@
 # Dit is het equivalent van _headers, dat alleen door Netlify en
 # Cloudflare Pages gelezen wordt. Op Apache moet hetzelfde via .htaccess.
 # Upload dus BEIDE bestanden niet: _headers mag weg, dit moet mee.
+#
+# LET OP: dit bestand hoort in de map van het PORTAAL, niet in
+# public_html zelf. Daar staat de .htaccess van WordPress, en die
+# overschrijven breekt de hele website sportfun.be.
 
 # ── HTML nooit uit de cache serveren ─────────────────────────────
 #
@@ -34,7 +38,11 @@
 </IfModule>
 
 # ── Eigen foutpagina ─────────────────────────────────────────────
-ErrorDocument 404 /404.html
+#
+# Pad vanaf de domeinwortel, niet vanaf deze map. Staat het portaal in
+# /portaal/, dan hoort hier /portaal/404.html. Verhuis je het later naar
+# de wortel van een (sub)domein, dan wordt dit /404.html.
+ErrorDocument 404 /portaal/404.html
 
 # ── Mapinhoud niet tonen ─────────────────────────────────────────
 # Zonder dit toont Apache een bladerbare lijst van js/ en css/.
