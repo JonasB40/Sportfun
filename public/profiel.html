@@ -88,86 +88,65 @@
       border-radius: 2px;
     }
 
-    /* Verplaatsing per locatie */
+    /* Verplaatsing per locatie — compacte rij.
+       Eén regel per locatie: links de plaats met de kampen eronder,
+       rechts de invoer. Met veel locaties bleef de pagina anders
+       eindeloos doorlopen. */
     .reis-blok {
       position: relative;
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
       border: 1px solid var(--kleur-lichtgrijs);
-      border-radius: 11px;
-      padding: 10px 14px 10px 16px;
-      margin-bottom: 8px;
+      border-left: 3px solid var(--kleur-middengroen);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 6px;
       background: var(--kleur-wit);
-      overflow: hidden;
-      transition: border-color .15s, box-shadow .15s;
     }
-    /* Smalle accentrand links, in plaats van een gekleurd kader rond alles:
-       rustiger op een pagina die al veel kaarten toont. */
-    .reis-blok::before {
-      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
-      background: var(--kleur-middengroen);
+    .reis-blok.onvolledig {
+      background: #FFFDF5; border-left-color: #F0B429;
     }
-    .reis-blok:hover { box-shadow: 0 2px 12px rgba(0,0,0,.06); }
 
-    /* Nog geen afstand: het contract mist dan die vergoeding. Zacht
-       gemarkeerd -- opvallend genoeg om te zien, niet als een fout. */
-    .reis-blok.onvolledig { background: #FFFDF5; }
-    .reis-blok.onvolledig::before { background: #F0B429; }
-
-    .reis-kop {
-      display: flex; align-items: baseline; gap: 8px;
-      flex-wrap: wrap; margin-bottom: 4px;
-    }
+    .reis-info { flex: 1 1 200px; min-width: 0; }
+    .reis-kop { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
     .reis-locatie {
-      font-weight: 800; font-size: .88rem; color: var(--kleur-donkergroen);
-      letter-spacing: -.01em;
+      font-weight: 800; font-size: .85rem; color: var(--kleur-donkergroen);
     }
     .reis-telling {
-      font-size: .62rem; font-weight: 800; text-transform: uppercase;
+      font-size: .6rem; font-weight: 800; text-transform: uppercase;
       letter-spacing: .05em; color: var(--kleur-middengroen);
       background: rgba(20,136,105,.10); border-radius: 20px;
-      padding: 2px 8px; white-space: nowrap;
+      padding: 1px 7px; white-space: nowrap;
     }
-
+    /* Kampnamen op één regel; loopt het over, dan kort af met "…".
+       De volledige tekst blijft beschikbaar als tooltip. */
     .reis-kampen {
-      list-style: none; margin: 0 0 8px; padding: 0;
-      font-size: .76rem; color: var(--kleur-grijs); line-height: 1.45;
-    }
-    .reis-kampen li { padding-left: 13px; position: relative; }
-    .reis-kampen li::before {
-      content: ''; position: absolute; left: 2px; top: .55em;
-      width: 4px; height: 4px; border-radius: 50%;
-      background: var(--kleur-limoen, #D7FC5C);
-      box-shadow: 0 0 0 1.2px var(--kleur-middengroen);
+      font-size: .72rem; color: var(--kleur-grijs); margin-top: 1px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
 
-    .reis-invoer {
-      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-      padding-top: 8px; border-top: 1px dashed var(--kleur-lichtgrijs);
-    }
+    .reis-invoer { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
     .reis-veld { position: relative; display: inline-flex; align-items: center; }
     .reis-veld input {
-      /* Zelfde hoogte als de vervoerknoppen ernaast: anders staat het veld
-         er een stuk lager bij en oogt de rij scheef. */
-      width: 96px; margin: 0; padding: 5px 30px 5px 10px;
-      min-height: 32px; box-sizing: border-box;
-      font-size: .92rem; font-weight: 700; text-align: left;
-      color: var(--kleur-donkergroen); border-radius: 8px;
+      width: 84px; margin: 0; padding: 4px 26px 4px 9px;
+      min-height: 30px; box-sizing: border-box;
+      font-size: .88rem; font-weight: 700; text-align: left;
+      color: var(--kleur-donkergroen); border-radius: 7px;
     }
     .reis-eenheid {
-      position: absolute; right: 9px; font-size: .72rem; font-weight: 600;
+      position: absolute; right: 8px; font-size: .68rem; font-weight: 600;
       color: var(--kleur-grijs); pointer-events: none;
     }
 
-    /* Segmentknop voor het vervoermiddel. Twee zichtbare keuzes lezen
-       sneller dan een uitklaplijst waarin de andere optie verborgen zit. */
-    .reis-vervoer { display: inline-flex; border-radius: 8px; overflow: hidden;
+    /* Twee zichtbare keuzes lezen sneller dan een uitklaplijst. */
+    .reis-vervoer { display: inline-flex; border-radius: 7px; overflow: hidden;
                     border: 1.5px solid var(--kleur-lichtgrijs); }
     .reis-vervoer input { position: absolute; opacity: 0; pointer-events: none; }
     .reis-vervoer label {
-      display: inline-flex; align-items: center; gap: 5px; margin: 0;
-      padding: 6px 11px; font-size: .78rem; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; margin: 0;
+      padding: 5px 9px; font-size: .74rem; font-weight: 700; cursor: pointer;
       color: var(--kleur-grijs); background: var(--kleur-wit);
       transition: background .12s, color .12s; user-select: none;
-      min-height: 32px;
+      min-height: 30px;
     }
     .reis-vervoer label + input + label { border-left: 1.5px solid var(--kleur-lichtgrijs); }
     .reis-vervoer input:checked + label {
@@ -175,19 +154,13 @@
     }
     .reis-vervoer input:focus-visible + label { outline: 2px solid var(--kleur-middengroen); outline-offset: -2px; }
 
-    .reis-hint {
-      font-size: .72rem; font-weight: 600; color: #92400E;
-      background: rgba(240,180,41,.16); border-radius: 20px; padding: 3px 9px;
-    }
-    .reis-tarief { font-size: .78rem; color: var(--kleur-grijs); }
-
-    /* Op een telefoon blijft 32px te klein om betrouwbaar te raken.
-       Compact op een groot scherm, comfortabel op een klein. */
+    /* Op een telefoon is 30px te klein om te raken; daar mag het ruimer. */
     @media (max-width: 640px) {
-      .reis-veld input { min-height: 42px; width: 100%; font-size: 1rem; }
-      .reis-veld { flex: 1 1 130px; }
-      .reis-vervoer label { min-height: 42px; padding: 8px 14px; }
-      .reis-invoer { gap: 10px; }
+      .reis-blok { gap: 8px; }
+      .reis-invoer { width: 100%; }
+      .reis-veld { flex: 1 1 auto; }
+      .reis-veld input { width: 100%; min-height: 42px; font-size: 1rem; }
+      .reis-vervoer label { min-height: 42px; padding: 8px 13px; font-size: .82rem; }
     }
 
     /* IBAN */
@@ -309,7 +282,7 @@
     <div class="pagina-inhoud">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start" id="hoofd-raster">
 
-        <!-- Linkerkolom: persoonlijke gegevens + handtekening -->
+        <!-- Linkerkolom: persoonlijke gegevens, verplaatsing en wachtwoord -->
         <div style="display:flex;flex-direction:column;gap:20px">
 
           <!-- Profielkaart -->
@@ -489,6 +462,11 @@
             </div><!-- /ww-profiel-formulier -->
           </div>
 
+
+        </div><!-- /linkerkolom -->
+
+        <!-- Rechterkolom: handtekening, attest en contracten -->
+        <div>
           <!-- Handtekeningkaart -->
           <div class="kaart">
             <div class="kaart-header">
@@ -639,10 +617,6 @@
             </div><!-- /attest-inhoud -->
           </div>
 
-        </div><!-- /linkerkolom -->
-
-        <!-- Rechterkolom: contracten -->
-        <div>
           <!-- Financieel overzicht -->
           <div class="kaart mb-16" id="financieel-overzicht" style="background:linear-gradient(135deg, var(--kleur-donkergroen), #0f2d25);color:var(--kleur-wit);padding:18px 20px;display:none">
             <div style="font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:rgba(215,252,92,0.85);margin-bottom:8px">
@@ -701,14 +675,14 @@
 <div id="toast-container"></div>
 
 <script type="module">
-  import { supabase } from './js/supabase.js?v=1786003076722';
-  import { checkSessie, haalProfielOp, vulNavigatieIn, rolLabel, initialiseerNotificatieBel } from './js/auth.js?v=1786003076722';
-  import { haalContractenOp, renderContractItem, renderContractModal, onderteken, openContractAfdrukken } from './js/contracten.js?v=1786003076722';
-  import { KM_TARIEF_2026 as KM_TARIEF } from './js/financieel.js?v=1786003076722';
+  import { supabase } from './js/supabase.js?v=1786003388003';
+  import { checkSessie, haalProfielOp, vulNavigatieIn, rolLabel, initialiseerNotificatieBel } from './js/auth.js?v=1786003388003';
+  import { haalContractenOp, renderContractItem, renderContractModal, onderteken, openContractAfdrukken } from './js/contracten.js?v=1786003388003';
+  import { KM_TARIEF_2026 as KM_TARIEF } from './js/financieel.js?v=1786003388003';
   import {
     haalJaarTotaalLesgeverOp, haalLimietenOp, formaatBedrag, contractStatusPil, HUIDIG_JAAR
-  } from './js/financieel.js?v=1786003076722';
-  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, datumNaarNL, toonToast, isAfgelopenKamp, ontsnap } from './js/utils.js?v=1786003076722';
+  } from './js/financieel.js?v=1786003388003';
+  import { initialiseerModals, initialiseerHamburger, openModal, sluitModal, datumNaarNL, toonToast, isAfgelopenKamp, ontsnap } from './js/utils.js?v=1786003388003';
 
   let huidigProfiel = null;
 
@@ -1282,25 +1256,28 @@
       // Locatienamen bevatten spaties en streepjes; die mogen niet in een id.
       const veilig    = locatie.replace(/[^a-zA-Z0-9]/g, '_');
 
-      const kampen = groep.map(k => {
+      // Kampnamen samengevat op één regel. De volledige tekst, met de
+      // datums erbij, blijft beschikbaar als tooltip -- die past niet in
+      // de rij maar is wel nuttig als je twijfelt welk kamp bedoeld is.
+      const namen = groep.map(k => k.kampen.naam ?? '').filter(Boolean);
+      const volledig = groep.map(k => {
         const periode = k.kampen.startdatum
           ? datumNaarNL(k.kampen.startdatum) + (k.kampen.einddatum && k.kampen.einddatum !== k.kampen.startdatum
               ? ' – ' + datumNaarNL(k.kampen.einddatum) : '')
           : '';
-        return `<li style="margin:2px 0">${ontsnap(k.kampen.naam ?? '')}
-          <span class="kleur-grijs">${periode ? '· ' + periode : ''}${
-            k.status === 'gevraagd' ? ' · nog te bevestigen' : ''}</span></li>`;
-      }).join('');
+        return (k.kampen.naam ?? '') + (periode ? ' · ' + periode : '')
+             + (k.status === 'gevraagd' ? ' (nog te bevestigen)' : '');
+      }).join(String.fromCharCode(10));
 
       return `
         <div class="reis-blok${km === '' ? ' onvolledig' : ''}" data-koppelingen="${ontsnap(ids)}">
-          <div class="reis-kop">
-            <span class="reis-locatie">📍 ${ontsnap(locatie)}</span>
-            ${groep.length > 1
-              ? `<span class="reis-telling">${groep.length} kampen</span>`
-              : ''}
+          <div class="reis-info">
+            <div class="reis-kop">
+              <span class="reis-locatie">📍 ${ontsnap(locatie)}</span>
+              ${groep.length > 1 ? `<span class="reis-telling">${groep.length} kampen</span>` : ''}
+            </div>
+            <div class="reis-kampen" title="${ontsnap(volledig)}">${ontsnap(namen.join(' · '))}</div>
           </div>
-          <ul class="reis-kampen">${kampen}</ul>
           <div class="reis-invoer">
             <div class="reis-veld">
               <input type="number" class="verplaatsing-km" value="${km}"
@@ -1313,13 +1290,12 @@
               <input type="radio" name="vervoer-${veilig}" id="v-auto-${veilig}"
                      value="auto" class="verplaatsing-vervoer"
                      ${vervoer === 'auto' ? 'checked' : ''}>
-              <label for="v-auto-${veilig}">🚗 Auto</label>
+              <label for="v-auto-${veilig}">🚗</label>
               <input type="radio" name="vervoer-${veilig}" id="v-fiets-${veilig}"
                      value="fiets" class="verplaatsing-vervoer"
                      ${vervoer === 'fiets' ? 'checked' : ''}>
-              <label for="v-fiets-${veilig}">🚲 Fiets</label>
+              <label for="v-fiets-${veilig}">🚲</label>
             </div>
-            ${km === '' ? '<span class="reis-hint">nog niet ingevuld</span>' : ''}
           </div>
         </div>`;
     }).join('');
